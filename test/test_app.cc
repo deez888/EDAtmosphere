@@ -28,6 +28,7 @@
 #include "../src/fits.h"
 #include "../src/blue_noise.h"
 #include "../src/clouds_values.h"
+#include "../src/entry_effect.h"
 #include "../src/galmap.h"
 #include "../src/gate_math.h"
 #include "../src/snow.h"
@@ -1256,6 +1257,40 @@ namespace
 
 int main()
   {
+  {
+  check(std::fabs(edworld::gas_scale_height(288, 0.02897, 9.81) - 8427.0) < 10.0, "Earth-like scale height in metres");
+  check(edworld::gas_scale_height(288, 0, 9.81) == 0, "invalid gas scale height rejected");
+  constexpr std::string_view scan_line{R"({"event":"Scan","BodyName":"test b","AtmosphereType":"CarbonDioxide","AtmosphereComposition":[{"Name":"CarbonDioxide","Percent":100}],"Radius":1079012.625,"SurfaceGravity":1.246973,"SurfaceTemperature":181.729492,"SurfacePressure":3026.60083})"};
+  auto const scan{edworld::parse_planet_scan(scan_line, "test b", 1079013)};
+  check(scan.pure_co2 && std::abs(edworld::atmospheric_height_ratio(edworld::atmosphere_kind_e::carbon_dioxide, scan.radius, scan)*scan.radius - 27540.) < 20., "scan and CO2 scale height");
+  check(!edworld::parse_planet_scan(scan_line,"test",1079013).radius && !edworld::parse_planet_scan(scan_line,"test b",12345).radius, "wrong body or radius ignored");
+  check(edworld::co2_vapour_pressure(150.) == 0. && std::abs(edworld::co2_vapour_pressure(194.7)-101325.) < 2000., "NIST CO2 range and sublimation point");
+  edworld::flight_t f{};
+  f.has_position = true;
+  f.flags = 1ull << 24;
+  f.flags2 = 1ull << 12;
+  f.altitude = 10000;
+  f.planet_radius = 1000000;
+  f.vertical_speed = -1500;
+  f.fix_tick_ms = 1000;
+  check(edworld::entry_target(f, 1100) > 0.99f, "glide entry target");
+  check(edworld::entry_target(f, 14000) == 0.f, "stale glide status is ignored");
+  f.vertical_speed = -1250.;
+  f.path_angle = -30.;
+  check(edworld::entry_target(f,1100) > 0.99f, "glide speed from path angle");
+  f.vertical_speed = 45.;
+  check(edworld::entry_target(f,1100) == 0.f, "no entry effect during ascent");
+  f.vertical_speed = -1250.;
+  f.flags2 = 0;
+  check(edworld::entry_target(f, 1100) == 0.f, "no glow outside glide");
+  f.flags2 = 1ull << 12;
+  f.flags |= 1ull;
+  check(edworld::entry_target(f, 1100) == 0.f, "no glow when docked");
+  f.flags &= ~1ull;
+  edworld::entry_filter_t filter{};
+  (void)filter.update(f, 1100);
+  check(filter.update(f, 1200) > 0.f and filter.strength < 1.f, "glide glow fades in");
+  }
   settings_held_tests();
   atmosphere_tests();
   sample_context_tests();
@@ -2128,6 +2163,7 @@ int main()
   GetEnvironmentVariableW(L"EDWORLD_TEST_NEXT", next, MAX_PATH);
   if(next[0])
     std::fprintf(ini, "next = %ls\n", next);
+  std::fprintf(ini, "status_file = %ls\\Status.json\n", dir.c_str());
   std::fprintf(ini, "patch = 2\npatch_surface = 512x128\npatch_x = 256\npatch_y = 64\npatch_width = 100\npatch_height = 50\npatch_emblem_height = 40\nedsm = %d\n"
                     "list_x = 256\nlist_top = 96\nlist_width = 200\nlist_rows = 3\nlist_text = 10\n", GetEnvironmentVariableW(L"EDWORLD_TEST_EDSM", nullptr, 0) ? 1 : 0);
   std::fprintf(ini, "watch_vs = %016llX, 85CA0AD783DA26B9\nlog_interval_ms = 1\nlog_all_vs = 1\n",
@@ -2192,17 +2228,16 @@ int main()
   }
   std::wstring status_file;
   {
-  wchar_t profile[MAX_PATH]{};
-  GetEnvironmentVariableW(L"USERPROFILE", profile, MAX_PATH);
-  std::wstring status_dir{std::wstring{profile} + L"\\Saved Games"};
-  CreateDirectoryW(status_dir.c_str(), nullptr);
-  status_dir += L"\\Frontier Developments";
-  CreateDirectoryW(status_dir.c_str(), nullptr);
-  status_dir += L"\\Elite Dangerous";
-  CreateDirectoryW(status_dir.c_str(), nullptr);
-  status_file = status_dir + L"\\Status.json";
+  // Keep the mock journal and status in the isolated test directory.
+  std::FILE * journal{_wfopen((dir + L"\\Journal.EDAtmosphere-test.log").c_str(), L"wb")};
+  if(!journal) return 2;
+  std::fputs(R"({"event":"Scan","BodyName":"test b","Radius":1079012.625,"SurfacePressure":3026.60083,"SurfaceGravity":1.246973,"SurfaceTemperature":181.729492})", journal);
+  std::fclose(journal);
+  // Keep synthetic status data inside the test directory. Never overwrite the player's game files.
+  status_file = dir + L"\\Status.json";
   std::FILE * status{_wfopen(status_file.c_str(), L"wb")};
   std::fprintf(status, "{ \"timestamp\":\"2026-10-04T12:00:00Z\", \"event\":\"Status\", \"Flags\":16842760, \"Flags2\":524288, "
+                       "\"BodyName\":\"test b\", \"PlanetRadius\":1079012.625, \"Latitude\":0, \"Longitude\":1, \"Altitude\":2900, "
                        "\"Destination\":{ \"System\":3932277478106, \"Body\":0, \"Name\":\"Shinrarta Dezhra\" } }\r\n");  // the game's own line end
   std::fclose(status);
   }
@@ -2624,7 +2659,12 @@ int main()
   ctx->Flush();
   Sleep(400);  // the draws' lines in the draw log too (its thread writes every 100 ms)
   std::string log_text{read_logs()};
-  check(relaid_calls > 0, "the game's draws reached the runtime's re-pointed entries");
+  check(log_text.find("clouds: journal scan R ") != std::string::npos, "local journal scan reaches the DLL");
+  // The upstream re-pointed-table probe targets Wine. Native D3D11 can use a
+  // private context table that predates the probe; verify intercepted draws in its log instead.
+  bool const wine{GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version") != nullptr};
+  check(wine ? relaid_calls > 0 : log_text.find("totals draws 1 faults 0") != std::string::npos,
+        "the game's draws reached the selected context hooks");
   // the test's state fits edworld's own draws (fits.h): none of them may be off by the rules
   check(log_text.find("not drawn while") == std::string::npos and log_text.find("patch: a surface in format") == std::string::npos,
         "edworld's own draws fit the test's state (none off by fits.h)");
@@ -2641,10 +2681,13 @@ int main()
           and session.find("; its table at ") == session.rfind("; its table at "),
         "the log says once in this session where the context's table lies, its interfaces and the way");
   // under wine the protection is on from the start and stays so: told, no D3 (only its turning on is one)
-  check(session.find("context: the multithread protection is on at the start") != std::string_view::npos
-          and session.find("edworld off for the session") == std::string_view::npos,
+  bool const protection_reported{
+    session.find("context: the multithread protection is on at the start") != std::string_view::npos
+    or (!wine and session.find("context: the multithread protection is off at the start") != std::string_view::npos)};
+  check(protection_reported and session.find("edworld off for the session") == std::string_view::npos,
         "the multithread protection told at the start, edworld not turned off");
-  check(relaid_cb1 > 0, "a method of ID3D11DeviceContext1 (slot 123) reached the runtime's entry through edworld's table");
+  if(wine)
+    check(relaid_cb1 > 0, "a method of ID3D11DeviceContext1 (slot 123) reached the runtime's entry through edworld's table");
   check(log_text.find("asked by test_foreign.dll from outside the game's folder: not followed") != std::string::npos,
         "an overlay's device from another folder is not followed");
   check(log_text.find("asked by test_app.exe") != std::string::npos, "the game's device is asked by the exe");

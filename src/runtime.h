@@ -240,6 +240,11 @@ namespace edworld
     /// day side under the star for a slow turn, bands by latitude and patches for a faster one); 1 = as the design
     /// gives, 0 = none, 2 = twice as strong
     float clouds_weather{1.f};
+    ///\brief strength of the additional approximate atmospheric scattering (0 disables it)
+    float atmosphere_scatter{0.35f};
+    float upper_clouds{1.f};
+    float haze_strength{1.f};
+    float entry_glow{1.f};
     ///\brief (PoC, the aurora's design v1, 2026-11-15) the aurora over the night side of a planet whose kind is known:
     /// its colours by the kind, its strength by the star's class and the planet's own field (a guess from its size and
     /// turn), how stormy by the time; 0 = none

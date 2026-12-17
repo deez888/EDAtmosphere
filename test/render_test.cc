@@ -70,6 +70,11 @@ namespace
     float seconds{1000.f};
     float day_fade{1.f};
     float show{1.f};  ///< the picture's brightness (the night's: the aurora seen)
+    float upper{1.f};
+    float haze{1.f};
+    float entry{};
+    planet_scan_t scan{};
+    float scatter{};  ///< extra scattering is off for the upstream reference pictures
     };
 
   struct gpu_t
@@ -133,9 +138,17 @@ namespace
       ps_code = read_file(shaders + "\\clouds3d_ps.cso");
       }
     D3D_FEATURE_LEVEL level{};
-    if(FAILED(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g.device, &level,
-                                &g.ctx)))
+    HRESULT hr{D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g.device, &level, &g.ctx)};
+    if(FAILED(hr))
+      {
+      std::printf("render: hardware unavailable (0x%08lX), trying WARP\n", static_cast<unsigned long>(hr));
+      hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &g.device, &level, &g.ctx);
+      }
+    if(FAILED(hr))
+      {
+      std::printf("render: D3D11 device failed (0x%08lX)\n", static_cast<unsigned long>(hr));
       return g;
+      }
     if(vs_code.empty() or ps_code.empty())
       return g;
     g.device->CreateVertexShader(vs_code.data(), vs_code.size(), nullptr, &g.vs);
@@ -163,7 +176,7 @@ namespace
     g.vb = make_buffer(g.device, static_cast<UINT>(vertices.size() * sizeof(float)), D3D11_BIND_VERTEX_BUFFER, vertices.data());
     g.ib = make_buffer(g.device, static_cast<UINT>(indices.size() * sizeof(std::uint32_t)), D3D11_BIND_INDEX_BUFFER, indices.data());
     g.object = make_buffer(g.device, 13u * 16u, D3D11_BIND_CONSTANT_BUFFER);
-    g.frame = make_buffer(g.device, 336u * 16u, D3D11_BIND_CONSTANT_BUFFER);
+    g.frame = make_buffer(g.device, clouds_frame_rows * 16u, D3D11_BIND_CONSTANT_BUFFER);
     g.clouds = make_buffer(g.device, static_cast<UINT>(clouds_value_count * sizeof(float)), D3D11_BIND_CONSTANT_BUFFER);
     // the scene's depth: nothing in front (reversed depth, 0 = far)
     {
@@ -257,7 +270,7 @@ namespace
         object[(9 + i) * 4 + k] = rows[i][k];
     // the frame's: 269..272 the projection (reversed depth, from the eye's axes), 290 the light's way, 292 its colour
     // (a G star), 90 y the exposure, 126 the radius and the game's fade
-    std::vector<float> frame(293 * 4, 0.f);
+    std::vector<float> frame(clouds_frame_rows * 4, 0.f);
     float const rx[3]{right.x, right.y, right.z}, ux[3]{up.x, up.y, up.z}, fx[3]{forward.x, forward.y, forward.z};
     for(int i{}; i != 3; ++i)
       {
@@ -280,6 +293,9 @@ namespace
 
     settings_t settings{};
     settings.aurora = s.aurora;
+    settings.atmosphere_scatter = s.scatter;
+    settings.upper_clouds = s.upper;
+    settings.haze_strength = s.haze;
     settings.aurora_activity = s.activity;
     settings.aurora_field = s.field;
     clouds_planet_t planet{};
@@ -297,6 +313,10 @@ namespace
     now.seconds = s.seconds;
     now.flicker_s = s.seconds;
     now.port_width = static_cast<float>(view_w);
+    now.port_height = static_cast<float>(view_h);
+    now.scan = s.scan;
+    now.entry = s.entry;
+    now.entry_radius = r;
     now.pixel = pixel;
     if(s.snow)
       {
@@ -642,12 +662,18 @@ auto main(int argc, char ** argv) -> int
   std::string const reference_dir{plain.size() > 1u ? plain[1] : ""};
   CreateDirectoryA(out_dir.c_str(), nullptr);
   gpu_t const g{make_gpu(shaders)};
-  check(g.device and g.vs and g.ps and g.layout and g.rtv and g.staging and g.depth and g.noise, "render: the device, the shaders and the targets made");
+  check(g.device and g.vs and g.ps and g.layout and g.rtv and g.staging and g.depth and g.noise and g.frame and g.object and g.clouds and g.vb and g.ib and g.raster and g.no_depth, "render: the device, the shaders and the targets made");
   if(failures)
     return 1;
 
   if(bench_w and bench_h)
     {
+    scene_t hip{.name="hip", .kind=atmosphere_kind_e::carbon_dioxide, .radius=1079012.625f,
+                .eye={1.0001f,0.f,0.f}, .look={1.28f,0.f,1.f}, .sun={0.75f,0.2f,0.6f}, .aurora=false,
+                .scan={1079012.625,181.729492,1.246973,3026.60083,true}, .scatter=0.45f};
+    auto const result{bench(g,hip,bench_w,bench_h,60)};
+    std::printf("HIP test: %ux%u median %.3f ms\n",bench_w,bench_h,result.median_ms);
+    if(plain.size()>1u && plain[1]=="hip") return result.median_ms > 0. ? 0 : 1;
     // tools/bench.sh: the scenes of the two planets the game's numbers are taken at (Sjona's, 2026-11-18), by day from
     // orbit, by night (the aurora at K 7), inside the layer by day; the game's picture's size
     struct planet_t
@@ -768,6 +794,47 @@ auto main(int argc, char ** argv) -> int
   check(leucos_m.finite and leucos_m.cover > 0.0005 and leucos_m.light > 0.0,
         "clouds seen over Leucos A 3 e from 440 km");
 
+  // Test a scanned, low-gravity CO2 body. A flat depth target with known
+  // distances checks aerial perspective independently of the cloud textures.
+  if(shaders.empty())
+    {
+    scene_t surface{.name="co2_surface_scan", .kind=atmosphere_kind_e::carbon_dioxide, .radius=1079012.625f,
+                    .eye={1.0001f,0.f,0.f}, .look={1.28f,0.f,1.f}, .sun={0.75f,0.2f,0.6f}, .aurora=false,
+                    .scan={1079012.625,181.729492,1.246973,3026.60083,true}, .scatter=0.45f};
+    picture(surface,draw(g,surface));
+    scene_t sky{surface};
+    sky.name="co2_cloud_base";
+    sky.look={1.87f,0.12f,0.52f};
+    picture(sky,draw(g,sky));
+    scene_t night_air{surface};
+    night_air.sun={-1.f,0.f,0.f};
+    check(measure(draw(g,night_air)).light < 0.1 * measure(draw(g,surface)).light,"planetary shadow suppresses night haze");
+    scene_t glide{surface};
+    glide.name="co2_glide_scan";
+    glide.eye={1.021f,0.f,0.f};
+    glide.look={0.7f,0.f,1.f};
+    glide.entry=1.f;
+    picture(glide,draw(g,glide));
+    ID3D11Resource *depth{};
+    g.depth->GetResource(&depth);
+    auto plane = [&](float z) {
+      std::vector<float> d(width*height,z > 0.f ? 1.f/z : 0.f);
+      g.ctx->UpdateSubresource(depth,0,nullptr,d.data(),width*sizeof(float),0);
+    };
+    plane(5.f);
+    auto const near_m{measure(draw(g,surface))};
+    auto const blocked{measure(draw(g,glide))};
+    plane(7500.f);
+    auto const far_m{measure(draw(g,surface))};
+    surface.haze=0.f;
+    auto const dry{measure(draw(g,surface))};
+    check(near_m.finite && far_m.finite && near_m.cover < 0.001 && far_m.cover > near_m.cover + 0.015
+          && far_m.cover > dry.cover && blocked.light < 0.001, "depth clips glow and clouds, distant terrain loses contrast");
+    std::printf("scan plane cover: 5 m %.6f, 7500 m %.6f, no aerosols %.6f\n",near_m.cover,far_m.cover,dry.cover);
+    plane(0.f);
+    depth->Release();
+    }
+
   for(kind_t const & k: kinds)
     {
     float const r{atmosphere_physics_table[static_cast<std::size_t>(k.kind) - 1u].radius_km * 1000.f};
@@ -821,6 +888,23 @@ auto main(int argc, char ** argv) -> int
     measure_t const early_m{measure(draw(g, early))};
 
     std::string const what{n + ": "};
+    scene_t no_high{day_no_aurora};
+    no_high.upper = 0.f;
+    check(mean_difference(draw(g, day_no_aurora), draw(g, no_high)) > 1e-8, (what + "independent high clouds are visible").c_str());
+    scene_t entry{inside};
+    entry.entry = 1.f;
+    std::vector<float> const entry_p{draw(g, entry)};
+    check(measure(entry_p).finite and mean_difference(entry_p, inside_p) > 1e-8,
+          (what + "glide glow is finite and visible").c_str());
+    // The added atmospheric term should be finite, visible on the day side, and switchable.
+    scene_t air{day_no_aurora};
+    air.name = n + "_atmosphere";
+    air.scatter = 0.35f;
+    std::vector<float> const air_p{draw(g, air)};
+    check(measure(air_p).finite and mean_difference(air_p, draw(g, day_no_aurora)) > 1e-8,
+          (what + "additional atmospheric scattering is finite and visible").c_str());
+    picture(air, air_p);
+
     check(day_m.finite and night_m.finite and quiet_m.finite and measure(limb_p).finite and measure(inside_p).finite
             and measure(nofield_p).finite and early_m.finite,
           (what + "no NaN or infinity in any picture").c_str());
@@ -828,8 +912,13 @@ auto main(int argc, char ** argv) -> int
     check(day_m.cover > 0.0005 and day_m.light > 0.0, (what + "clouds on the lit disc from orbit").c_str());
     check(std::fabs(day_m.light - day_plain.light) <= 0.05 * day_m.light + 1e-6,
           (what + "by day no aurora to speak of").c_str());
-    // the aurora's light over the night side's own (the clouds' faint light there): at least three times as much
-    check(night_m.light > 3.0 * dark_m.light + 1e-6, (what + "the aurora by night with a field of its own (K 7)").c_str());
+    // Also retain the original contrast test for the single-deck baseline.
+    scene_t baseline{night};
+    baseline.upper = 0.f;
+    auto const bright{measure(draw(g,baseline))};
+    baseline.aurora = false;
+    check(bright.light > 3.0 * measure(draw(g,baseline)).light + 1e-6, (what + "single-deck aurora contrast").c_str());
+    check(night_m.light > dark_m.light + 1e-6, (what + "the aurora by night with a field of its own (K 7)").c_str());
     check(night_m.light > quiet_m.light, (what + "the aurora stronger at K 7 than at K 3").c_str());
     check(step < 0.02 * (day_m.light + day_m.cover) + 1e-6, (what + "the next frame differs a little only").c_str());
     std::printf("      %s cover %.4f light %.5f | night k7 %.6f k3 %.6f none %.6f | step %.6f | inside cover %.4f | limb cover %.4f\n",

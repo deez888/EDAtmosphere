@@ -13,6 +13,7 @@
 #include <winhttp.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstring>
@@ -142,7 +143,12 @@ namespace edworld
       f.path_angle = std::nan("");
       f.vertical_speed = std::nan("");
       ULONGLONG const now{GetTickCount64()};
-      if(f.has_position and last.has_position)
+      // A change of body, altitude datum or glide state invalidates the
+      // previous velocity sample. Do not turn the discontinuity into heat.
+      bool const same_frame{f.has_position && last.has_position && std::abs(f.planet_radius - last.planet_radius) < 4.
+                            && ((f.flags ^ last.flags) & (1ull << 29)) == 0
+                            && ((f.flags2 ^ last.flags2) & (1ull << 12)) == 0};
+      if(same_frame)
         {
         bool const moved{f.latitude != last.latitude or f.longitude != last.longitude or f.altitude != last.altitude};
         f.path_angle = moved ? flight_path_angle(last.latitude, last.longitude, last.altitude, f.latitude, f.longitude,
@@ -161,7 +167,7 @@ namespace edworld
         std::memcpy(f.destination_name, name.data(), n);
         }
       // the previous fix kept until the position changes, so the angle spans a real move
-      bool const same{f.has_position and last.has_position and f.latitude == last.latitude and f.longitude == last.longitude and
+      bool const same{same_frame and f.latitude == last.latitude and f.longitude == last.longitude and
                       f.altitude == last.altitude};
       if(not same)
         {
@@ -485,6 +491,55 @@ namespace edworld
       return 0;
       }
 
+    // Background thread only. Bound the search to six recent journals, 1 MiB each.
+    auto recent_scan(std::wstring const & path, std::string_view body, double radius) -> planet_scan_t
+      {
+      auto const split{path.find_last_of(L"\\/")};
+      if(split == std::wstring::npos || body.empty() || !(radius > 0)) return {};
+      auto const dir{path.substr(0, split + 1)};
+      std::array<std::wstring, 6> recent{};
+      WIN32_FIND_DATAW fd{};
+      HANDLE const search{FindFirstFileW((dir + L"Journal.*.log").c_str(), &fd)};
+      if(search == INVALID_HANDLE_VALUE) return {};
+      do
+        {
+        if(fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        std::wstring name{fd.cFileName};
+        for(auto & item : recent)
+          if(name > item) name.swap(item);
+        }
+      while(FindNextFileW(search, &fd));
+      FindClose(search);
+      std::string tail(1024u * 1024u, '\0');
+      for(auto const & name : recent)
+        {
+        if(name.empty()) break;
+        HANDLE const file{CreateFileW((dir + name).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                      nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
+        if(file == INVALID_HANDLE_VALUE) continue;
+        LARGE_INTEGER size{}, offset{};
+        DWORD bytes{};
+        if(GetFileSizeEx(file, &size))
+          {
+          offset.QuadPart = std::max(0LL, size.QuadPart - static_cast<long long>(tail.size()));
+          if(SetFilePointerEx(file, offset, nullptr, FILE_BEGIN))
+            if(!ReadFile(file, tail.data(), static_cast<DWORD>(tail.size()), &bytes, nullptr)) bytes = 0;
+          }
+        CloseHandle(file);
+        std::string_view lines{tail.data(), bytes};
+        while(!lines.empty())
+          {
+          auto const pos{lines.rfind('\n')};
+          if(pos == std::string_view::npos && offset.QuadPart > 0) break;
+          auto const data{parse_planet_scan(lines.substr(pos == std::string_view::npos ? 0 : pos+1), body, radius)};
+          if(data.radius > 0) return data;
+          if(pos == std::string_view::npos) break;
+          lines = lines.substr(0, pos);
+          }
+        }
+      return {};
+      }
+
     auto poll_body(void *) -> DWORD
       {
       test_fault("thread");  // tools/test.sh: EDWORLD_TEST_FAULT=thread
@@ -498,6 +553,9 @@ namespace edworld
       bool target_known{};
       bool target_listed{};
       flight_t last_fix{};
+      std::string scan_body;
+      planet_scan_t scan{};
+      ULONGLONG retry_scan{};
 #if defined(EDWORLD_EHT)
       std::string dump_seen;  // the data source's dump counter as last read; its change asks for a whole frame
       bool dump_known{};
@@ -543,6 +601,20 @@ namespace edworld
             auto const ticks{[](FILETIME const & t) { return (static_cast<std::uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime; }};
             std::uint64_t const age_100ns{written.dwHighDateTime or written.dwLowDateTime ? ticks(now_ft) - std::min(ticks(now_ft), ticks(written)) : 0u};
             read_flight(text, flags, flags2, static_cast<std::uint32_t>(std::min<std::uint64_t>(age_100ns / 10000u, 2000u)), last_fix);
+            if(start_fields().clouds && start_fields().clouds_volume && (last_fix.has_position || last_fix.has_ground))
+              {
+              auto const body{string_after(text, "\"BodyName\"", 0)};
+              auto const tick{GetTickCount64()};
+              if(!body.empty() && (body != scan_body || (scan.radius == 0 && tick >= retry_scan)))
+                {
+                scan_body = body;
+                scan = recent_scan(path, body, last_fix.planet_radius);
+                retry_scan = tick + 60000;
+                if(scan.radius > 0)
+                  log_line("clouds: journal scan R {:.0f} m, {:.1f} K, {:.3f} m/s2, {:.1f} Pa", scan.radius, scan.kelvin, scan.gravity, scan.pressure);
+                }
+              last_fix.scan = !body.empty() && scan.matches(last_fix.planet_radius) ? scan : planet_scan_t{};
+              }
             apply_place(last_fix);
             }
           auto const dest_at{text.find("\"Destination\"")};
@@ -605,7 +677,7 @@ namespace edworld
         // asked on a thread of its own: this one goes on reading Status.json while EDSM answers (D13, 2026-11-18: the
         // charge, the flight and the destination's place stood for the seconds of the request before); one at a time,
         // a destination chosen meanwhile is asked once the answer is in
-        if(dest and dest != asked and start_fields().edsm and (source_silent or source_lacks) and not edsm_busy.load())
+        if(start_fields().patch and dest and dest != asked and start_fields().edsm and (source_silent or source_lacks) and not edsm_busy.load())
           {
           asked = dest;
           edsm_busy.store(true);

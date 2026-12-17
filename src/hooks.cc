@@ -17,6 +17,7 @@
 #include "edworld_share.h"
 #include "gpu_timing.h"
 #include "game_state.h"
+#include "entry_effect.h"
 #include "hologram.h"
 #include "holo_models.h"
 #include "panel_math.h"
@@ -4991,7 +4992,7 @@ namespace edworld
       ID3D11DepthStencilState * volume_depth_state{};
       ID3D11Buffer * volume_params{};
       // the volume's parameters, the wind's seconds among them, written again for each draw
-      float volume_values[128]{};
+      float volume_values[clouds_value_count]{};
       std::uint64_t draws_made{};  ///< the volume's draws, for clouds_noise_time 2 without edupscale's jitter
       ULONGLONG wind_start{};
       ID3D11Texture2D * depth_copy{};
@@ -5258,7 +5259,7 @@ namespace edworld
       // edge, the haze) and 33..42 (the atmosphere's kind) are written again for each draw, as they change while the game
       // runs, 43 the lumps' size, 44..85 the storms, 86..91 the lumps by the layer and the weather, 92..111 the aurora,
       // 112..123 the snow, 124..127 the weather's R/L before the day was read and how far it has come in
-      float const values[128]{
+      float const values[clouds_value_count]{
         start_fields().clouds_bottom, start_fields().clouds_top, start_fields().clouds_cover, start_fields().clouds_light,
         clouds_steps_held(start_fields().clouds_steps), start_fields().clouds_density, start_fields().clouds_opacity, start_fields().clouds_top_gain,
         start_fields().clouds_min_light, start_fields().clouds_under_gain, start_fields().clouds_detail, start_fields().clouds_detail_size,
@@ -5477,6 +5478,15 @@ namespace edworld
       now.flicker_s = seconds;
       now.pixel = half ? 2.f : 1.f;
       now.port_width = game_port_count != 0u ? game_ports[0].Width : 0.f;
+      now.port_height = game_port_count != 0u ? game_ports[0].Height : 0.f;
+      static entry_filter_t entry{};
+      flight_t const fix{flight()};
+      now.scan = fix.scan;
+      if(live.entry_glow > 0.f)
+        now.entry = entry.update(fix, GetTickCount64());
+      else
+        entry = {};
+      now.entry_radius = static_cast<float>(fix.planet_radius);
       std::uint32_t const noise_time{live.clouds_noise_time};
       now.noise_shift = noise_time == 0u ? 0.f : clouds_noise_shift(noise_time, edupscale_jitter_frame(), ++clouds.draws_made);
       atmo_snow_values(live, now.snow.data());
@@ -6260,6 +6270,8 @@ namespace edworld
     if(not share)
       open_share();
 #endif
+    if(start_fields().clouds and start_fields().clouds_volume)
+      start_game_state();  // Status.json supplies the planetary glide flag
     if(start_fields().compass)
       start_game_state();  // the compass's checking lines read the flight from Status.json
     if(start_fields().patch)

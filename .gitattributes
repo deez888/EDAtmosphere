@@ -1,3 +1,6 @@
 # the expected files are the plugin's bytes, CRLF line ends kept
 test/data/ini/*.ini -text
 test/data/ini/*.txt -text
+
+*.bundle -text
+/vendor/CPM_0.40.5.cmake -text

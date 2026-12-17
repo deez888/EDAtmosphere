@@ -2,6 +2,7 @@
 #pragma once
 
 #include "faction_list.h"
+#include "planet_scan.h"
 
 #include <cstdint>
 #include <string>
@@ -46,6 +47,7 @@ namespace edworld
     double path_angle;
     ///\brief metres a second, + climbing, from the last two fixes that differed (by the host's clock); NaN until there are two
     double vertical_speed;
+    planet_scan_t scan{};
     ///\brief the destination's body (Destination.Body; 0 = none or the system) and its name as Status.json gives it
     std::uint32_t destination_body;
     char destination_name[64];

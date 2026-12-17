@@ -1,9 +1,10 @@
-// edworld: the clouds' constant buffer (clouds3d.hlsl's `clouds` at b4, 128 floats) made of the settings, the planet
+// edworld: the clouds' constant buffer (clouds3d.hlsl's `clouds` at b4, 136 floats) made of the settings, the planet
 // as read and the frame. One place for the game's draw (hooks.cc, from what it read) and the render test
 // (test/render_test.cc, from a scene of its own), so the test draws what the game gets.
 #pragma once
 
 #include "atmosphere_kind.h"
+#include "atmosphere_scattering.h"
 #include "aurora.h"
 #include "fits.h"
 #include "runtime.h"
@@ -15,7 +16,7 @@
 
 namespace edworld
   {
-  inline constexpr std::size_t clouds_value_count{128u};
+  inline constexpr std::size_t clouds_value_count{136u};
 
   ///\brief the planet the clouds are for, as read off the game (hooks.cc) or set by a test
   struct clouds_planet_t
@@ -37,6 +38,10 @@ namespace edworld
     float seconds{};          ///< the clouds' clock (the wind, the aurora's motion)
     double flicker_s{};       ///< the same clock in double, for the aurora's flicker
     float pixel{1.f};         ///< 2 when the volume is drawn at half size
+    float port_height{};      ///< picture height in pixels
+    planet_scan_t scan{};
+    float entry_radius{};
+    float entry{};            ///< smoothed glide effect strength
     float port_width{};       ///< the picture's width, pixels
     float noise_shift{};      ///< the steps' start moved by this, 0..1 (clouds_noise_shift)
     std::array<float, 12> snow{};  ///< the snow's values 112..123 (hooks.cc keeps the eye's way)
@@ -95,12 +100,16 @@ namespace edworld
     s.aurora_dance = std::clamp(s.aurora_dance, 0.f, 2.f);
     }
 
-  ///\brief values 0..127 of the clouds' buffer: the start-only fields from `start`, the live ones from `s` (the game
+  ///\brief values 0..135 of the clouds' buffer: the start-only fields from `start`, the live ones from `s` (the game
   /// gives the two from their own places; a test may give the same settings twice)
   inline auto clouds_values(settings_t const & start, settings_t const & s, clouds_planet_t const & p,
                             clouds_frame_t const & f, std::array<float, clouds_value_count> & v) -> clouds_report_t
     {
     v.fill(0.f);
+    v[128] = std::clamp(s.upper_clouds, 0.f, 1.f);
+    v[129] = std::clamp(s.haze_strength, 0.f, 2.f);
+    v[130] = std::clamp(s.entry_glow, 0.f, 1.f) * std::clamp(f.entry, 0.f, 1.f);
+    v[131] = f.port_height;
     clouds_report_t report{};
     v[0] = start.clouds_bottom;
     v[1] = start.clouds_top;
@@ -143,13 +152,29 @@ namespace edworld
     if(not by_kind)
       return report;
 
+    v[132] = atmospheric_height_ratio(p.kind, p.radius, f.scan);
+    v[133] = 1.f; // normalized mass column
+    v[134] = 1.f; // normalized surface density
+    v[135] = 1.f; // lower cloud cover multiplier
+    if(f.scan.matches(p.radius))
+      {
+      auto const & gas{atmosphere_physics_table[static_cast<std::size_t>(p.kind)-1u]};
+      double const density{f.scan.pressure * (gas.molar * 0.001) / (8.314462618 * f.scan.kelvin)};
+      v[133] = static_cast<float>(std::clamp(f.scan.pressure / f.scan.gravity / 2400., 0.05, 2.5));
+      v[134] = static_cast<float>(std::clamp(density / 0.09, 0.001, 4.));
+      double const saturation{co2_vapour_pressure(f.scan.kelvin)};
+      // Surface saturation is a weak prior, not a forecast of higher-level cloud.
+      if(f.scan.pure_co2 && p.kind == atmosphere_kind_e::carbon_dioxide && saturation > 0.)
+        v[135] = static_cast<float>(0.8 + 0.2 * std::clamp(f.scan.pressure / saturation, 0., 1.));
+      }
+    if(std::abs(f.entry_radius - p.radius) >= 4.f) v[130] = 0.f;
     // 33..42: the planet whose kind is known and its clouds
     atmosphere_clouds_t const c{atmosphere_clouds_tinted(atmosphere_clouds(p.kind, s.clouds_physics_intensity), s.clouds_tint)};
     v[33] = p.radius;
     v[34] = p.kind_weight;
     v[35] = c.bottom;
     v[36] = c.top;
-    v[37] = c.cover;
+    v[37] = c.cover * v[135];
     v[38] = c.opacity * start.clouds_opacity;
     v[39] = c.detail * start.clouds_detail;
     v[40] = c.tint[0];
@@ -223,6 +248,7 @@ namespace edworld
     // in, over the same 4 s as the storms (C19)
     v[124] = rossby_ratio(p.kind, p.radius, 0.f);
     v[125] = p.day_s > 0.f ? p.day_fade : 1.f;
+    v[127] = std::clamp(s.atmosphere_scatter, 0.f, 1.f);
     v[126] = f.noise_shift;  // the steps' start moved (clouds_noise_time)
 
     // the storms tower to twice the layer's height (v1.4s): the kind's top raised, the tower told to the shader

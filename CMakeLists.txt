@@ -31,7 +31,19 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 # edplugin_common: the code and the build steps the plugins share, with CPM and stralgo (string operations: merge in
 # place of chained +; small_vectors under it), pinned there. CPM_SOURCE_CACHE (a filled cache) and
 # FETCHCONTENT_FULLY_DISCONNECTED=ON configure without the network
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/build/vendor/simple_enum/CMakeLists.txt")
+  foreach(dep IN ITEMS simple_enum small_vectors stralgo)
+    string(TOUPPER "${dep}" upper)
+    set(FETCHCONTENT_SOURCE_DIR_${upper} "${CMAKE_CURRENT_SOURCE_DIR}/build/vendor/${dep}" CACHE PATH "Bundled source" FORCE)
+  endforeach()
+  set(FETCHCONTENT_FULLY_DISCONNECTED ON)
+endif()
 add_subdirectory(edplugin_common)
+
+option(EDATM_NATIVE_BUILD "Use the native Windows shader compiler" OFF)
+if(EDATM_NATIVE_BUILD)
+  include(cmake/native-fxc.cmake)
+endif()
 
 # simple_enum (an enumeration's value in the log by its name), the version of elite_help_tool's
 cpmaddpackage(
