@@ -23,3 +23,14 @@
 Для обновления галереи после проверки замени одноимённые PNG в docs/preview кадрами из build/native/preview4-large. Скрипт упаковки берёт изображения из docs/preview.
 
 Подготовка зависимостей разворачивает зафиксированные Git bundles из vendor. Рабочие файлы edplugin_common и build не входят в Git. Сборка не устанавливает мод в игру.
+
+## Подпись будущих сборок
+
+Для [Authenticode](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool) нужен доверенный сертификат подписи кода с доступным закрытым ключом в CurrentUser/My и Windows SDK x64. Выберите отпечаток своего сертификата из первой команды.
+
+    Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Subject, Thumbprint, NotAfter, HasPrivateKey
+    python tools/package_planetary.py --sign ОТПЕЧАТОК
+
+Упаковщик подписывает временную копию DLL с SHA-256 и запрашивает метку времени RFC 3161 у DigiCert. Отпечаток SHA-1 служит для выбора сертификата. После проверки SignTool результат записывается в `dist/signed`. При ошибке подписи или проверки команда завершается без создания нового ZIP. Без `--sign` остаётся обычная локальная сборка. Секретные ключи в Git не добавляйте.
+
+Для нового выпуска обновите версию в упаковщике, проверьте подписанную DLL и создайте черновик с новым тегом. Загрузите ZIP и контрольную сумму, сверьте их до публикации. Для будущих релизов включена [неизменяемость](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). [Проверка Preview 4](VERIFY.md) относится только к исходным файлам этого выпуска.

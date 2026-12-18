@@ -1,0 +1,32 @@
+# Preview 4 · Проверка файлов / Verify files
+
+Откройте PowerShell в папке с ZIP. Проверьте файлы до установки. При несовпадении SHA-256 не запускайте игру с этой DLL.
+
+Open PowerShell in the download folder. Check the files before installation. If either SHA-256 differs, do not load the DLL.
+
+```powershell
+Get-FileHash .\EDPlanetary-Effects-Preview-4-Windows.zip -Algorithm SHA256
+Get-FileHash .\EDPlanetary-Effects-Preview-4\d3d11.dll -Algorithm SHA256
+```
+
+| File | SHA-256 |
+|---|---|
+| ZIP | `da66182c2b6c254e51d84c83d4c8f02acef054fc4a68630c7a565817edbed997` |
+| d3d11.dll | `c1be5d6f58b528336f7b89a557fa6d253ad527851fdd2b904b8bd1ca2838d5c3` |
+
+## GitHub CLI
+
+[GitHub Actions](https://github.com/deez888/EDPlanetary-Effects/actions/runs/50300528705) сверил оба файла с локальной сборкой и подписал результат. DLL Preview 4 поставляется без подписи Windows Authenticode. Проверка подтверждает совпадение байтов. Сборка выполнялась локально.
+
+GitHub Actions signed a statement that both files match the locally tested distribution. The workflow verified existing bytes. It did not build the binaries. The Preview 4 DLL has no Windows Authenticode signature.
+
+```powershell
+$repo = 'deez888/EDPlanetary-Effects'
+$type = "https://github.com/$repo/attestations/release-integrity/v1"
+foreach ($file in '.\EDPlanetary-Effects-Preview-4-Windows.zip', '.\EDPlanetary-Effects-Preview-4\d3d11.dll') {
+    gh attestation verify $file --repo $repo --predicate-type $type --signer-workflow "$repo/.github/workflows/verify-preview.yml"
+    if ($LASTEXITCODE) { throw "Verification failed for $file" }
+}
+```
+
+[GitHub CLI manual](https://cli.github.com/manual/gh_attestation_verify) · [Verification workflow](../.github/workflows/verify-preview.yml)

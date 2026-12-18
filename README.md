@@ -1,6 +1,6 @@
 # EDPlanetary Effects
 
-**[Скачать Preview 4 для Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-4/EDPlanetary-Effects-Preview-4-Windows.zip)** · [Установка](docs/INSTALL-RU.md) · [English](README-EN.md) · [Научная модель](docs/SCIENCE-RU.md)
+**[Скачать Preview 4 для Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-4/EDPlanetary-Effects-Preview-4-Windows.zip)** · [Установка](docs/INSTALL-RU.md) · [Проверить файлы](docs/VERIFY.md) · [English](README-EN.md) · [Научная модель](docs/SCIENCE-RU.md)
 
 ![Туман между горными грядами с высоты 598 м в Elite Dangerous Odyssey](media/screenshots/cockpit.png)
 

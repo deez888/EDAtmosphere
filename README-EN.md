@@ -1,6 +1,6 @@
 # EDPlanetary Effects
 
-**[Download Preview 4 for Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-4/EDPlanetary-Effects-Preview-4-Windows.zip)** · [In-game comparisons](README.md) · [Science](docs/SCIENCE-EN.md) · [Русский](README.md)
+**[Download Preview 4 for Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-4/EDPlanetary-Effects-Preview-4-Windows.zip)** · [Verify download](docs/VERIFY.md) · [In-game comparisons](README.md) · [Science](docs/SCIENCE-EN.md) · [Русский](README.md)
 
 ![Valley fog from 598 metres above the surface](media/screenshots/cockpit.png)
 

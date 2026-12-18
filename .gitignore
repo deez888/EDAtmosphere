@@ -2,3 +2,7 @@ build/
 __pycache__/
 /edplugin_common/
 /dist/
+*.[pP][fF][xX]
+*.[pP]12
+*.[kK][eE][yY]
+*.[pP][eE][mM]
