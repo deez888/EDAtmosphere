@@ -116,6 +116,14 @@ cbuffer clouds : register(b4)
   float gas_column;
   float surface_density;
   float cover_factor;
+  float upper_cond_factor; // CPU profile prior for high clouds
+  float number_factor; // molecular number per unit mass, relative to reference
+  float dust_activity;
+  float front_gain;
+  float valley_fog;
+  float valley_fog_height_m;
+  float fog_moisture;
+  float fog_padding;
   };
 
 Texture2D<float> scene_depth : register(t0);
@@ -337,6 +345,8 @@ float storm_density(float3 p, float bottom, float top, float kind, float tower, 
   }
 
 // the clouds along the ray, premultiplied; none (0) where the ray misses them, so the aurora may still be drawn
+#include "planetary_fronts.hlsli"
+
 // the weather (design v2) at a place of the planet: -1 clear .. 1 overcast. A slow turn for the planet's size (R/L
 // under 0.3): clouds over the day side about the point under the star, held to the ground (ground_dir); a faster one:
 // bands by latitude and patches drifting with the wind (middle_dir, the place blown)
@@ -348,7 +358,12 @@ float weather_for(float rossby, float3 ground_dir, float3 middle_dir, float3 see
   float period = rossby <= 4.f ? 50.f : 100.f / (rossby * 0.5f);
   float band = cos(latitude / period * 6.2831853f) * (1.f - 0.7f * smoothstep(60.f, 85.f, abs(latitude)));
   float patch = (fbm(middle_dir * max(rossby * 1.5f, 1.5f) + seed + 57.f, 2) - 0.375f) / 0.375f;
-  return clamp(0.5f * band + 0.5f * patch, -1.f, 1.f);
+  // Illustrative front mask increases cloud cover; no moisture transport is solved.
+  // middle_dir already follows the wind, so the front moves with the deck.
+  float base = 0.5f * band + 0.5f * patch;
+  if(front_gain <= 0.f) return clamp(base, -1.f, 1.f);
+  float front = planetary_front(middle_dir, rossby);
+  return clamp(lerp(base, 0.78f * base + 0.38f * front, front_gain), -1.f, 1.f);
   }
 
 // the weather by the planet's R/L; once its day is read, the pattern of the R/L from the kind's median goes over into
@@ -373,6 +388,12 @@ float scene_limit(ps_in input, float3 ray, float3 centre, float planet)
     float hit = (depth * frame_rows[272].w - frame_rows[272].z) / denom;
     if(hit > 0.f) return hit;
     }
+  // On foot the camera may be below the mean-radius sphere (terrain valleys).
+  // Without a depth hit that sphere gives a discontinuous zero/infinite
+  // distance at the tangent. Bound the unresolved path instead.
+  float eye_radius = length(centre);
+  if(eye_radius < planet * 1.02f)
+    return max(2000.f, min(500000.f, 3.f * sqrt(2.f * planet * max(planet * scale_height_ratio, 1.f))));
   float along = dot(ray, centre);
   float3 aside = centre - ray * along;
   float chord2 = planet * planet - dot(aside, aside);
@@ -1005,9 +1026,10 @@ static const float snow_haze_most = 0.5f; // the haze never hides more than this
 
 float4 snow_along(ps_in input, float3 ray, float3 centre)
   {
-  // snow_parts: the crystals 1, the haze 2, and 4 on foot
+  // snow_parts: particles 1, haze 2, on foot 4, liquid water 8.
   float parts = fmod(snow_parts, 4.f);
-  bool on_foot = snow_parts >= 3.5f;
+  bool on_foot = fmod(snow_parts, 8.f) >= 3.5f;
+  bool rain = snow_parts >= 8.f;
   if(snow_under <= 0.f && snow_clear <= 0.f || parts < 0.5f)
     return 0.f;
   bool with_crystals = fmod(parts, 2.f) > 0.5f;
@@ -1119,7 +1141,8 @@ float4 snow_along(ps_in input, float3 ray, float3 centre)
     float along = dot(crystal - shift, dir);
     if(along < snow_near || along > way)
       continue;
-    float own = 0.001f + 0.002f * hash(cell + 11.f);
+    // Broaden the apparent rain streak so it survives the half-resolution pass.
+    float own = rain ? 0.0015f : 0.001f + 0.002f * hash(cell + 11.f);
     float pixel = pixel_angle * along;
     float size = max(own, pixel * 0.5f);
     float3 off = shift + dir * along - crystal;
@@ -1129,7 +1152,7 @@ float4 snow_along(ps_in input, float3 ray, float3 centre)
     float speck = exp(-2.f * dot(across, across) / (size * size)) * saturate(1.f - abs(on_way) / (streak * 0.5f + size));
     // near enough to show its shape: a soft hexagonal plate at its own turn
     float shown = smoothstep(2.f, 4.f, own / pixel);
-    if(shown > 0.f)
+    if(!rain && shown > 0.f)
       {
       float turn = 6.2831853f * hash(cell + 19.f);
       float2 q = float2(dot(off, side), dot(off, rise));
@@ -1140,7 +1163,7 @@ float4 snow_along(ps_in input, float3 ray, float3 centre)
     // as bright as it covers of the pixel; a face catching the star flashes, each crystal its own beat
     float covers = saturate((own / size) * (own / size));
     float beat = 1.f + 4.f * hash(cell + 23.f);
-    float flash = pow(saturate(sin(6.2831853f * (time * beat + hash(cell + 29.f)))), 40.f) * (0.5f + 4.f * pow(toward, 4.f));
+    float flash = rain ? 0.f : pow(saturate(sin(6.2831853f * (time * beat + hash(cell + 29.f)))), 40.f) * (0.5f + 4.f * pow(toward, 4.f));
     glow += speck * covers * (0.3f + 0.7f * hash(cell + 13.f)) * (0.2f + 0.3f * toward + flash);
     }
   float3 colour = light * (snow_albedo * glow * 12.f + haze * (0.1f + 0.13f * toward));
@@ -1212,7 +1235,7 @@ float4 high_clouds_along(ps_in input, float3 ray, float3 centre, float limit)
     }
   float scale_x = length(float3(frame_rows[269].x, frame_rows[270].x, frame_rows[271].x));
   float projected = planet / max(length(centre), planet) * scale_x * cloud_view_width;
-  float weight = upper_clouds * kind * smoothstep(cloud_hide_px, cloud_full_px, projected)
+  float weight = upper_clouds * upper_cond_factor * kind * smoothstep(cloud_hide_px, cloud_full_px, projected)
                * saturate(cloud_kind_opacity * 1.6f);
   float3 colour = lighting * frame_rows[292].xyz * frame_rows[90].y * cloud_light;
   return float4(colour, 1.f - transmittance) * weight;
@@ -1273,13 +1296,16 @@ float4 atmosphere_along(float3 ray, float3 centre, float limit)
     lit += local * illumination;
     prev = next;
     }
-  float2 coefficients = float2(0.024f * gas_column, 0.073f * sqrt(gas_column) * haze_strength);
+  float2 coefficients = float2(0.024f * gas_column * number_factor, 0.073f * sqrt(gas_column) * haze_strength);
   float tau = dot(column, coefficients);
   float alpha = (1.f - exp(-tau * atmosphere_scatter * 2.f)) * kind;
   float3 source = molecular * rayleigh * lit.x * coefficients.x
                 + aerosol * (0.55f + 0.28f * min(mie, 4.f)) * lit.y * coefficients.y;
-  float3 sun_colour = frame_rows[292].xyz * frame_rows[90].y;
-  return float4(sun_colour * source * (0.52f * alpha / max(tau, 1e-6f)), alpha);
+  float3 sun_colour = max(frame_rows[292].xyz * frame_rows[90].y, 0.f);
+  // Limit extinction in unlit samples with no available illumination.
+  // This additive ambient term is an approximation of diffuse sky light.
+  float3 ambient = float3(0.055f, 0.065f, 0.08f) * tau;
+  return float4((sun_colour * source + ambient) * (0.52f * alpha / max(tau, 1e-6f)), alpha);
   }
 
 // A restrained plasma impression at the canopy edges during glide. The
@@ -1310,6 +1336,9 @@ float3 entry_light(ps_in input, float3 ray, float3 centre, float limit)
   return float3(1.f, 0.30f, 0.055f) * entry_glow * density_gain * edge * (0.045f + 0.38f * filament) * pulse;
   }
 
+#include "planetary_dust.hlsli"
+#include "valley_fog.hlsli"
+
 float4 ps_main(ps_in input) : SV_TARGET
   {
   float3 ray = normalize(input.view);
@@ -1329,7 +1358,50 @@ float4 ps_main(ps_in input) : SV_TARGET
   float3 aurora = aurora_along(input, ray, centre, eye_under);
   // the aurora only gives light: from under the clouds it shows through their gaps, from over them it stands in front
   float4 air = atmosphere_along(ray, centre, limit);
-  float4 result = air + (1.f - air.a) * clouds + float4(aurora * lerp(1.f, 1.f - clouds.a, eye_under), 0.f);
+  // A missing depth sample is common at the surface/sky boundary. Feather
+  // unresolved downward rays against the geometric horizon, so the proxy
+  // atmosphere cannot draw an opaque ring across distant terrain.
+  float depth = scene_depth.Load(int3(input.pos.xy * cloud_pixel, 0));
+  float eye_radius = length(centre);
+  float ground_fade = 1.f;
+  if(depth <= 0.f && eye_radius < planet * 1.02f)
+    {
+    float ratio = saturate(planet / max(eye_radius, 1.f));
+    float horizon = -sqrt(max(1.f - ratio * ratio, 0.f));
+    float elevation = dot(ray, -centre / max(eye_radius, 1.f));
+    ground_fade = smoothstep(horizon - 0.04f, horizon - 0.002f, elevation);
+    }
+  float4 result = (air + (1.f - air.a) * clouds) * ground_fade
+                + float4(aurora * lerp(1.f, 1.f - clouds.a, eye_under) * ground_fade, 0.f);
+  // A diffuse, pale horizon veil bridges the game sky and distant terrain.
+  // It is confined to low altitude and long/unresolved rays. Nearby terrain
+  // and cockpit depth remain untouched. Blend in premultiplied space.
+  if(eye_radius < planet * 1.02f)
+    {
+    float ratio = saturate(planet / max(eye_radius, 1.f));
+    float horizon = -sqrt(max(1.f - ratio * ratio, 0.f));
+    float elevation = dot(ray, -centre / max(eye_radius, 1.f)) - horizon;
+    float width = elevation < 0.f ? 0.09f : 0.075f;
+    float veil = 1.f - smoothstep(0.f, width, abs(elevation));
+    float distance_weight = depth > 0.f ? smoothstep(12000.f, 50000.f, limit) : 1.f;
+    float altitude_weight = 1.f - smoothstep(0.003f, 0.02f, max(eye_radius / planet - 1.f, 0.f));
+    float3 sun_dir = -frame_rows[290].xyz * rsqrt(max(dot(frame_rows[290].xyz, frame_rows[290].xyz), 1e-12f));
+    float sun_elevation = dot(sun_dir, -centre / max(eye_radius, 1.f));
+    float daylight = smoothstep(-0.15f, 0.10f, sun_elevation);
+    float opacity = 0.72f * veil * distance_weight * altitude_weight * daylight;
+    float3 horizon_white = float3(0.64f, 0.70f, 0.78f);
+    result = result * (1.f - opacity) + float4(horizon_white * opacity, opacity);
+    }
+  [branch] if(valley_fog > 0.f && depth > 0.f && cloud_kind_weight > 0.f && abs(planet - cloud_kind_radius) < 4.f)
+    {
+    float4 fog = valley_layer(input, ray, centre, limit, eye_radius, planet);
+    result = fog + (1.f - fog.a) * result;
+    }
+  [branch] if(dust_activity > 0.f && cloud_kind_weight > 0.f && abs(planet - cloud_kind_radius) < 4.f)
+    {
+    float4 dust = dust_along(ray, centre, planet, eye_radius, limit, ground_fade);
+    result = dust + (1.f - dust.a) * result;
+    }
   // the snow and its haze stand before the clouds, near the eye
   float4 snow = snow_along(input, ray, centre);
   result = snow + (1.f - snow.a) * result;

@@ -75,3 +75,6 @@ set_target_properties(fake_migoto PROPERTIES
   PREFIX ""
   RUNTIME_OUTPUT_DIRECTORY "${test_gen}"
   ARCHIVE_OUTPUT_DIRECTORY "${test_gen}/lib")
+
+add_executable(physics_probe physics_probe.cc)
+set_target_properties(physics_probe PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/test")

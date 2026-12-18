@@ -79,6 +79,12 @@ edplugin_common_fxc("${gen}/clouds_vs.h" vs_5_0 vs_main g_clouds_vs "${CMAKE_SOU
 edplugin_common_fxc("${gen}/clouds_ps.h" ps_5_0 ps_main g_clouds_ps "${CMAKE_SOURCE_DIR}/shaders/clouds.hlsl" /O3)
 edplugin_common_fxc("${gen}/clouds3d_vs.h" vs_5_0 vs_main g_clouds3d_vs "${CMAKE_SOURCE_DIR}/shaders/clouds3d.hlsl" /O3)
 edplugin_common_fxc("${gen}/clouds3d_ps.h" ps_5_0 ps_main g_clouds3d_ps "${CMAKE_SOURCE_DIR}/shaders/clouds3d.hlsl" /O3)
+foreach(stage IN ITEMS vs ps)
+  add_custom_command(OUTPUT "${gen}/clouds3d_${stage}.h" APPEND DEPENDS
+    "${CMAKE_SOURCE_DIR}/shaders/planetary_fronts.hlsli"
+    "${CMAKE_SOURCE_DIR}/shaders/valley_fog.hlsli"
+    "${CMAKE_SOURCE_DIR}/shaders/planetary_dust.hlsli")
+endforeach()
 edplugin_common_fxc("${gen}/clouds_up_vs.h" vs_5_0 vs_main g_clouds_up_vs "${CMAKE_SOURCE_DIR}/shaders/clouds_up.hlsl" /O3)
 edplugin_common_fxc("${gen}/clouds_up_ps.h" ps_5_0 ps_main g_clouds_up_ps "${CMAKE_SOURCE_DIR}/shaders/clouds_up.hlsl" /O3)
 
@@ -103,6 +109,12 @@ target_compile_definitions(edworld_imgui PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX _CR
                            "IMGUI_USER_CONFIG=\"imgui_config.h\"")
 target_include_directories(edworld_imgui PUBLIC src ${imgui} "${gen}")
 target_compile_options(edworld_imgui PRIVATE $<IF:$<STREQUAL:${CMAKE_CXX_COMPILER_FRONTEND_VARIANT},MSVC>,/W3,-Wall>)
+# Keep the builder's Windows profile out of ImGui's __FILE__ diagnostics.
+if(EDATM_NATIVE_BUILD AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+  file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}" source_native)
+  target_compile_options(edworld_imgui PRIVATE "/clang:-fmacro-prefix-map=${source_native}=."
+                                              "/clang:-fmacro-prefix-map=${CMAKE_SOURCE_DIR}=.")
+endif()
 add_dependencies(edworld_imgui edworld_generated)
 
 add_library(edworld_thunks OBJECT "${d3d11_PROXY_ASM}")

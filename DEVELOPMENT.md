@@ -1,4 +1,8 @@
-# EDAtmosphere · История и сборка / Development and build
+# EDPlanetary Effects · Разработка
+
+[Актуальная сборка и тесты](docs/BUILD-RU.md) · [Научная документация](docs/SCIENCE-RU.md) · [Science notes](docs/SCIENCE-EN.md)
+
+Ниже приведена история предыдущего проекта EDAtmosphere. Для текущей версии используйте команды из инструкции выше.
 
 ## От первого прототипа до Preview 3
 

@@ -31,6 +31,7 @@ namespace edworld
     auto const & p{atmosphere_physics_table[static_cast<std::size_t>(kind) - 1u]};
     double constexpr gravity_constant{6.67430e-11}, bulk_density{3500.0};
     double const gravity{scan.matches(radius) ? scan.gravity : (4.0 / 3.0) * 3.141592653589793 * gravity_constant * bulk_density * radius};
+    if(scan.matches(radius) && scan.profile.valid) return static_cast<float>(std::clamp(scan.profile.height / radius, 0.000006, 0.06));
     return static_cast<float>(std::clamp(gas_scale_height(scan.matches(radius) ? scan.kelvin : p.kelvin, p.molar / 1000.0, gravity) / radius, 0.000006, 0.06));
     }
   }

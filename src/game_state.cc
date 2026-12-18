@@ -492,7 +492,7 @@ namespace edworld
       }
 
     // Background thread only. Bound the search to six recent journals, 1 MiB each.
-    auto recent_scan(std::wstring const & path, std::string_view body, double radius) -> planet_scan_t
+    auto recent_scan(std::wstring const & path, std::string_view body, double radius, std::uint64_t system) -> planet_scan_t
       {
       auto const split{path.find_last_of(L"\\/")};
       if(split == std::wstring::npos || body.empty() || !(radius > 0)) return {};
@@ -531,7 +531,10 @@ namespace edworld
           {
           auto const pos{lines.rfind('\n')};
           if(pos == std::string_view::npos && offset.QuadPart > 0) break;
-          auto const data{parse_planet_scan(lines.substr(pos == std::string_view::npos ? 0 : pos+1), body, radius)};
+          auto const line{lines.substr(pos == std::string_view::npos ? 0 : pos+1)};
+          bool has_system{};
+          auto const candidate_system{number_after(line, "\"SystemAddress\"", 0, has_system)};
+          auto const data{(!system || !has_system || system == candidate_system) ? parse_planet_scan(line, body, radius) : planet_scan_t{}};
           if(data.radius > 0) return data;
           if(pos == std::string_view::npos) break;
           lines = lines.substr(0, pos);
@@ -554,6 +557,8 @@ namespace edworld
       bool target_listed{};
       flight_t last_fix{};
       std::string scan_body;
+      double scan_radius{};
+      std::uint64_t scan_system{};
       planet_scan_t scan{};
       ULONGLONG retry_scan{};
 #if defined(EDWORLD_EHT)
@@ -605,13 +610,19 @@ namespace edworld
               {
               auto const body{string_after(text, "\"BodyName\"", 0)};
               auto const tick{GetTickCount64()};
-              if(!body.empty() && (body != scan_body || (scan.radius == 0 && tick >= retry_scan)))
+              bool system_known{};
+              auto const system{number_after(text, "\"SystemAddress\"", 0, system_known)};
+              if(!body.empty() && (body != scan_body || (system_known && system != scan_system) || std::abs(last_fix.planet_radius - scan_radius) >= 4. || tick >= retry_scan))
                 {
                 scan_body = body;
-                scan = recent_scan(path, body, last_fix.planet_radius);
+                scan_radius = last_fix.planet_radius;
+                scan_system = system_known ? system : 0;
+                scan = recent_scan(path, body, last_fix.planet_radius, scan_system);
                 retry_scan = tick + 60000;
                 if(scan.radius > 0)
                   log_line("clouds: journal scan R {:.0f} m, {:.1f} K, {:.3f} m/s2, {:.1f} Pa", scan.radius, scan.kelvin, scan.gravity, scan.pressure);
+                if(scan.profile.valid)
+                  log_line("clouds: mixture M {:.5f} kg/mol, H {:.0f} m, density {:.4f} kg/m3, column {:.1f} kg/m2, cloud priors {:.2f}/{:.2f}", scan.profile.molar, scan.profile.height, scan.profile.density, scan.profile.column, scan.profile.lower_cond, scan.profile.upper_cond);
                 }
               last_fix.scan = !body.empty() && scan.matches(last_fix.planet_radius) ? scan : planet_scan_t{};
               }

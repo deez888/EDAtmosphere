@@ -1,19 +1,34 @@
-# EDAtmosphere Preview 3 · Windows x64
+# EDPlanetary Effects
 
-Open START.html and choose English for an illustrated guide, tuning and optional support. EDAtmosphere is an unofficial Direct3D 11 graphics mod for Elite Dangerous Odyssey, built on Artur Bać’s edworld. Only supported atmospheric worlds can show the effects.
+**[Download Preview 4 for Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-4/EDPlanetary-Effects-Preview-4-Windows.zip)** · [In-game comparisons](README.md) · [Science](docs/SCIENCE-EN.md) · [Русский](README.md)
+
+![Valley fog from 598 metres above the surface](media/screenshots/cockpit.png)
+
+EDPlanetary Effects brings layered clouds, weather fronts, dust and precipitation to existing atmospheric worlds in Elite Dangerous Odyssey. It continues EDAtmosphere, built on [Artur Bać’s edworld](https://github.com/arturbac/edworld).
 
 ## Install or update
 
-1. Close the game. Extract EDAtmosphere-Preview-3-Windows.zip into a separate folder.
-2. In Steam, right-click Elite Dangerous → Manage → Browse local files. Open `Products/elite-dangerous-odyssey-64`. Other launchers may use different directories. Find the folder containing `EliteDangerous64.exe`.
-3. Back up existing `d3d11.dll` and `edworld.ini` outside the game. If a third-party loader uses that name, check its instructions before replacing anything. Preserve a known working `next` setting. Never chain two EDAtmosphere versions.
-4. Copy only `d3d11.dll` and `edworld.ini` from the ZIP into the EXE folder. No compiler is needed.
-5. Launch Odyssey. Choose a landable planet with a thin atmosphere, for example HIP 35985 6 b. Watch the cloud layers from orbit and the haze near the surface. The edge glow depends on fresh glide telemetry.
+1. Close Odyssey and extract the release ZIP. Open the folder containing `EliteDangerous64.exe`. On Steam, start with **Manage → Browse local files** and look under `Products/elite-dangerous-odyssey-64`.
+2. Back up any existing `d3d11.dll` and `edworld.ini` elsewhere. If another graphics loader owns the DLL, check its chaining instructions first. Preserve a working `next` setting and use only one version of this mod.
+3. Copy the new `d3d11.dll` and `edworld.ini` next to the executable. Launch Odyssey. All weather effects are enabled in the supplied INI.
+4. Choose a landable atmospheric body. Look along a valley towards a low sun. The fog responds to visible terrain and may change as slopes move out of frame. Open `preview.html` in the extracted ZIP for nine synthetic comparisons.
 
-## Tune or troubleshoot
+## Settings
 
-Edit the INI while the game is closed. Decimal points matter. Defaults are atmosphere_scatter = 0.45, upper_clouds = 1.0, haze_strength = 1.0 and entry_glow = 1.0. Haze accepts 0–2, the others 0–1. To reduce load, try upper_clouds = 0. To troubleshoot, check edworld.log and edworld.draw.log beside the DLL. The supplied configuration disables EDSM. Status.json and recent Scan entries are read locally. When no matching scan exists, the renderer uses estimates.
+| Setting | Default | Effect |
+|---|---:|---|
+| `valley_fog` | 1.0 | Strength from 0 to 2 |
+| `valley_fog_height_m` | 120 | Maximum layer depth from 20 to 400 m |
+| `cloud_fronts` | 1.0 | Front contribution from 0 to 1 |
+| `dust_friction_ms` | 1.2 | Assumed friction velocity in m/s, 0 to 5 |
+| `water_precipitation_gain` | 1.0 | Rain and ice intensity from 0 to 1 |
 
-Mauve Adder indicates a matchmaking problem. Compare with the same flight without the mod. [Frontier support](https://customersupport.frontier.co.uk/hc/en-us/articles/25580424171676-Launch-crashing-or-performance-issues-with-Elite-Dangerous-on-PC). Keep raw network logs private.
+Dust and water precipitation require a suitable journal Scan. Check for `clouds: journal scan` and `clouds: mixture` in `edworld.log`. Appearance also depends on local cloud cover and illumination. To remove the mod, close the game, remove the two files you installed and restore your backups.
 
-To remove, exit the game, remove only the two installed files and restore the originals. Game updates, graphics loaders and VR may affect compatibility. This unofficial project is not endorsed by Frontier. Review the [EULA](https://store.steampowered.com/eula/359320_eula_0). The game, imagery and trademarks belong to their respective owners. See LICENSE, NOTICE and licenses for credits.
+## Contributors
+
+[deez888](https://github.com/deez888) leads the project and supplied the gameplay captures. [Artur Bać](https://github.com/arturbac/edworld) created edworld. [OpenAI](https://openai.com/) provided AI assistance through Codex for implementation, testing and documentation.
+
+[Support development](SUPPORT.md) · [MIT](LICENSE) · [Third-party notices](NOTICE)
+
+Unofficial community project. Elite Dangerous and its game imagery belong to Frontier Developments.

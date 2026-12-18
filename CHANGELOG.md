@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## EDPlanetary Effects · Preview 4
+
+The project continues EDAtmosphere under a new name. The Windows build adds terrain-aware valley fog, wind-driven density variation and directional illumination. Water saturation now uses the Wagner–Pruss curve for liquid water up to 373.15 K.
+
+Preview 1 introduced cloud fronts. Preview 2 added drifting dust and a separate control for fronts. Preview 3 introduced water precipitation. Preview 4 includes all three stages. [Release notes](docs/RELEASE-4.md)
+
+## edworld · inherited changes
 
 - At the shell's first draw the log tells the bytes (and rows) the frame constants' window (VS b1) holds against the
   rows the clouds read, and which rows those are: a game update that changes that size shows there. The render test

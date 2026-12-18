@@ -28,6 +28,7 @@
 #include "own_draw.h"
 #include "runtime.h"
 #include "snow.h"
+#include "water_precipitation.h"
 #include "shader_catalog.h"
 
 #include <edplugin_common/dxgi/device_removed.h>
@@ -1344,27 +1345,29 @@ namespace edworld
     /// snow off, no kind of snow, not on foot outdoors nor in a craft in the air), how fast the crystals fall, where the
     /// eye went east, north and up since a reference fix, then how fast it goes east, north and up, then the parts drawn
     /// (snow_bench)
-    auto atmo_snow_values(settings_t const & live, float * v) noexcept -> void
+    auto atmo_snow_values(settings_t const & live, flight_t const & f, double radius, float * v) noexcept -> void
       {
       std::fill(v, v + 12, 0.f);
-      if(not live.snow)
+      water_precipitation_t const water{live.atmosphere_physics ?
+        water_precipitation(f.scan, radius, live.water_precipitation_gain) : water_precipitation_t{}};
+      bool const use_water{water.occupancy > 0.f};
+      if(not live.snow and not use_water)
         {
         snow_walk.have = false;
         return;
         }
       auto const kind{static_cast<atmosphere_kind_e>(atmo_kind.load(std::memory_order_relaxed))};
       snow_t const snow{snow_of(kind, atmo_kind_cold.load(std::memory_order_relaxed))};
-      flight_t const f{flight()};
       double const gravity{snow_gravity(snow_g, f.has_ground, f.gravity, f.planet_radius)};
-      if(snow.under_clouds <= 0.f or not snow_where(f.flags, f.flags2, f.has_ground, f.has_position))
+      if((not use_water and snow.under_clouds <= 0.f) or not snow_where(f.flags, f.flags2, f.has_ground, f.has_position))
         {
         snow_walk.have = false;
         return;
         }
       float const gain{std::max(live.snow_gain, 0.f)};
-      v[0] = snow.under_clouds * snow_most * gain;
-      v[1] = snow.clear * snow_most * gain;
-      v[2] = snow_fall_speed(gravity, snow.air_density);
+      v[0] = use_water ? water.occupancy : snow.under_clouds * snow_most * gain;
+      v[1] = use_water ? 0.f : snow.clear * snow_most * gain;
+      v[2] = use_water ? water.fall_ms : snow_fall_speed(gravity, snow.air_density);
       // a clock finer than the tick's 16 ms: at 300 m/s a tick is 5 m of the eye's way
       double const now{std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count()};
       v[9] = snow_parts_all;
@@ -1406,6 +1409,8 @@ namespace edworld
       v[11] = static_cast<float>(drift[1]);
       if(f.has_ground)
         v[9] += 4.f;  // on foot: the shader drops its 5 km limit over the mean radius (C21)
+      if(use_water and water.rain)
+        v[9] += rain_particle_bit;
       }
 
     ///\brief the day read off the turn of the planet of this radius, 0 = not known
@@ -5489,8 +5494,8 @@ namespace edworld
       now.entry_radius = static_cast<float>(fix.planet_radius);
       std::uint32_t const noise_time{live.clouds_noise_time};
       now.noise_shift = noise_time == 0u ? 0.f : clouds_noise_shift(noise_time, edupscale_jitter_frame(), ++clouds.draws_made);
-      atmo_snow_values(live, now.snow.data());
       clouds_planet_t const planet{atmo_clouds_planet()};
+      atmo_snow_values(live, fix, planet.radius, now.snow.data());
       std::array<float, clouds_value_count> values{};
       atmo_report_changes(live, planet, clouds_values(start_fields(), live, planet, now, values));
       std::copy(values.begin(), values.end(), clouds.volume_values);

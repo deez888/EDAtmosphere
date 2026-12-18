@@ -4,7 +4,7 @@
 // made by clouds_values (src/clouds_values.h), the same as the game's draw. Checked by numbers that do not depend on
 // the driver (no NaN, clouds on the disc, the aurora at night only and stronger in a storm, no jump between two frames)
 // and against reference pictures (test/data/render/*.png, made again on purpose with --update).
-// Usage: render_test.exe <out dir> [<reference dir>] [--update] [--shaders <dir>]; exit 0 when all checks pass
+// Usage: render_test.exe <out dir> [<reference dir>] [--large] [--update] [--shaders <dir>]; exit 0 when all checks pass
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi.h>
@@ -13,6 +13,7 @@
 #include "blue_noise.h"
 #include "clouds_values.h"
 #include "snow.h"
+#include "water_precipitation.h"
 
 #include "clouds3d_ps.h"
 #include "clouds3d_vs.h"
@@ -32,8 +33,8 @@ namespace
   {
   using namespace edworld;
 
-  constexpr UINT width{320u};
-  constexpr UINT height{160u};
+  UINT width{320u};
+  UINT height{160u};
   int failures{};
 
   auto check(bool ok, char const * what) -> void
@@ -75,7 +76,75 @@ namespace
     float entry{};
     planet_scan_t scan{};
     float scatter{};  ///< extra scattering is off for the upstream reference pictures
+    float friction{};
+    float fronts{1.f};
+    float weather{1.f};
+    float water_gain{};
+    float fog{};
+    float fog_height{120.f};
+    bool terrain{};
+    float edge_pixel_scale{1.f};
     };
+
+  auto warm_water_scan(float radius) -> planet_scan_t
+    {
+    return parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","Radius":1079012.625,"SurfaceTemperature":280,"SurfaceGravity":1.25,"SurfacePressure":2000,"AtmosphereComposition":[{"Name":"Water","Percent":50},{"Name":"Nitrogen","Percent":50}]})","Test b",radius);
+    }
+
+  // Synthetic height field in metres, viewed along +Z from 370 m above
+  // datum. The valley bends between two ridges. No game assets are needed.
+  float ground_height(float x, float z)
+    {
+    float const lateral=x-260.f*std::sin(z/820.f);
+    float const ridge=(std::abs(lateral)-1000.f-170.f*std::sin(z/570.f))/520.f;
+    float const undulation=std::sin(x/280.f+z/390.f)+0.4f*std::cos(z/110.f-x/80.f);
+    float const back=(z-7000.f-560.f*std::sin(x/1870.f))/940.f;
+    float const detail=13.f*std::sin(z/65.f+x/93.f)*std::sin(x/41.f-z/117.f)
+                       +3.f*std::sin(z/14.f)*std::cos(x/21.f)+1.2f*std::sin(x/7.f+z/9.f);
+    return -90.f+26.f*undulation+detail+(410.f+120.f*std::sin(z/510.f+x/780.f))*std::exp(-ridge*ridge)
+           +(680.f+105.f*std::sin(x/1060.f)+45.f*undulation)*std::exp(-back*back);
+    }
+
+  auto terrain_depth(UINT w, UINT h, bool flat=false) -> std::vector<float>
+    {
+    std::vector<float> depths(static_cast<std::size_t>(w)*h);
+    float const focal=0.8660254f*h;
+    for(UINT x{}; x<w; ++x)
+      {
+      float const slope=(x+0.5f-0.5f*w)/focal;
+      int bottom=static_cast<int>(h)-1;
+      for(float z=120.f; z<14000.f && bottom>=0; z*=1.0015f)
+        {
+        float const ground=flat ? 0.f : ground_height(slope*z,z);
+        float const row=0.5f*h+(370.f-ground)*focal/z;
+        while(bottom>=0 && bottom+0.5f>=row)
+          {
+          depths[static_cast<std::size_t>(bottom)*w+x]=1.f/z;
+          --bottom;
+          }
+        }
+      }
+    return depths;
+    }
+
+  // Composite the real shader output over a fixed diffuse test landscape.
+  auto landscape(std::vector<float> pixels, std::vector<float> const & depths, vec_t sun) -> std::vector<float>
+    {
+    for(UINT i{}; i<width*height; ++i)
+      {
+      if(depths[i]<=0.f) continue;
+      float const z=1.f/depths[i];
+      float const x=(i%width+0.5f-0.5f*width)*z/(0.8660254f*height);
+      float const gx=ground_height(x+1.f,z)-ground_height(x-1.f,z);
+      float const gz=ground_height(x,z+1.f)-ground_height(x,z-1.f);
+      float const diffuse=std::max(0.f,dot(normalized({2.f,gx,-gz}),normalized(sun)));
+      float const brightness=(1.f-pixels[4*i+3])*(0.12f+0.88f*diffuse);
+      pixels[4*i]+=0.29f*brightness;
+      pixels[4*i+1]+=0.17f*brightness;
+      pixels[4*i+2]+=0.09f*brightness;
+      }
+    return pixels;
+    }
 
   struct gpu_t
     {
@@ -189,7 +258,7 @@ namespace
     t.Usage = D3D11_USAGE_DEFAULT;
     t.BindFlags = D3D11_BIND_SHADER_RESOURCE;
     std::vector<float> zero(width * height, 0.f);
-    D3D11_SUBRESOURCE_DATA init{zero.data(), width * sizeof(float), 0};
+    D3D11_SUBRESOURCE_DATA init{zero.data(), static_cast<UINT>(width * sizeof(float)), 0};
     ID3D11Texture2D * tex{};
     g.device->CreateTexture2D(&t, &init, &tex);
     if(tex)
@@ -296,6 +365,14 @@ namespace
     settings.atmosphere_scatter = s.scatter;
     settings.upper_clouds = s.upper;
     settings.haze_strength = s.haze;
+    settings.dust_friction_ms = s.friction;
+    settings.cloud_fronts = s.fronts;
+    settings.valley_fog = s.fog;
+    settings.valley_fog_height_m = s.fog_height;
+    settings.clouds_weather = s.weather;
+    settings.clouds_edge_hide_px *= s.edge_pixel_scale;
+    settings.clouds_edge_full_px *= s.edge_pixel_scale;
+    settings.clouds_edge_band_px *= s.edge_pixel_scale;
     settings.aurora_activity = s.activity;
     settings.aurora_field = s.field;
     clouds_planet_t planet{};
@@ -318,7 +395,15 @@ namespace
     now.entry = s.entry;
     now.entry_radius = r;
     now.pixel = pixel;
-    if(s.snow)
+    auto const water{water_precipitation(s.scan, r, s.water_gain)};
+    if(water.occupancy > 0.f)
+      {
+      now.snow[0] = water.occupancy;
+      now.snow[2] = water.fall_ms;
+      now.snow[3] = snow_wrapped(s.seconds * water.fall_ms);
+      now.snow[9] = snow_parts_all + (water.rain ? rain_particle_bit : 0.f);
+      }
+    else if(s.snow)
       {
       // on foot, under the clouds: the crystals of the kind, the eye still at its reference
       snow_t const snow{snow_of(s.kind, false)};
@@ -519,8 +604,8 @@ namespace
     d.Format = DXGI_FORMAT_R32_FLOAT;
     d.SampleDesc.Count = 1;
     d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    std::vector<float> zero(static_cast<std::size_t>(full_w) * full_h, 0.f);
-    D3D11_SUBRESOURCE_DATA init{zero.data(), static_cast<UINT>(full_w * sizeof(float)), 0};
+    auto depth_data=s.terrain ? terrain_depth(full_w,full_h) : std::vector<float>(static_cast<std::size_t>(full_w)*full_h,0.f);
+    D3D11_SUBRESOURCE_DATA init{depth_data.data(), static_cast<UINT>(full_w * sizeof(float)), 0};
     g.device->CreateTexture2D(&d, &init, &depth_src);
     }
     ID3D11Texture2D * const depth_copy{texture(full_w, full_h, DXGI_FORMAT_R32_FLOAT, D3D11_BIND_SHADER_RESOURCE)};
@@ -643,6 +728,11 @@ auto main(int argc, char ** argv) -> int
     std::string const a{argv[i]};
     if(a == "--update")
       update = true;
+    else if(a == "--large")
+      {
+      width=960u;
+      height=480u;
+      }
     else if(a == "--shaders" and i + 1 < argc)
       shaders = argv[++i];
     else if(a == "--bench" and i + 2 < argc)
@@ -671,6 +761,48 @@ auto main(int argc, char ** argv) -> int
     scene_t hip{.name="hip", .kind=atmosphere_kind_e::carbon_dioxide, .radius=1079012.625f,
                 .eye={1.0001f,0.f,0.f}, .look={1.28f,0.f,1.f}, .sun={0.75f,0.2f,0.6f}, .aurora=false,
                 .scan={1079012.625,181.729492,1.246973,3026.60083,true}, .scatter=0.45f};
+    if(plain.size()>1u && plain[1]=="dust")
+      {
+      hip.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","PlanetClass":"Rocky body","Radius":1079012.625,"SurfaceTemperature":181.729492,"SurfaceGravity":1.246973,"SurfacePressure":3026.60083,"AtmosphereComposition":[{"Name":"CarbonDioxide","Percent":100}]})","Test b",hip.radius);
+      if(dust_activity(hip.scan,hip.radius,1.2f)<=0.f) return 1;
+      for(float friction : {0.f, 1.2f, 1.2f, 0.f})
+        {
+        hip.friction=friction;
+        auto const timing=bench(g,hip,bench_w,bench_h,60);
+        std::printf("CO2 %ux%u friction %.1f median %.3f ms\n",bench_w,bench_h,friction,timing.median_ms);
+        if(!(timing.median_ms > 0.)) return 1;
+        }
+      return 0;
+      }
+    if(reference_dir == "fog")
+      {
+      hip.eye={1.f+370.f/hip.radius,0.f,0.f};
+      hip.look={hip.eye.x,0.f,1.f};
+      hip.terrain=true;
+      for(float gain : {0.f, 1.f, 1.f, 0.f})
+        {
+        hip.fog=gain;
+        auto const timing=bench(g,hip,bench_w,bench_h,60);
+        std::printf("Valley %ux%u fog %.1f median %.3f ms\n",bench_w,bench_h,gain,timing.median_ms);
+        if(!(timing.median_ms > 0.)) return 1;
+        }
+      return 0;
+      }
+    if(reference_dir == "rain")
+      {
+      hip.kind=atmosphere_kind_e::water;
+      hip.scan=warm_water_scan(hip.radius);
+      hip.weather=0.f;
+      if(water_precipitation(hip.scan,hip.radius,1.f).occupancy<=0.f) return 1;
+      for(float gain : {0.f, 1.f, 1.f, 0.f})
+        {
+        hip.water_gain=gain;
+        auto const timing=bench(g,hip,bench_w,bench_h,60);
+        std::printf("Water %ux%u precipitation %.1f median %.3f ms\n",bench_w,bench_h,gain,timing.median_ms);
+        if(!(timing.median_ms > 0.)) return 1;
+        }
+      return 0;
+      }
     auto const result{bench(g,hip,bench_w,bench_h,60)};
     std::printf("HIP test: %ux%u median %.3f ms\n",bench_w,bench_h,result.median_ms);
     if(plain.size()>1u && plain[1]=="hip") return result.median_ms > 0. ? 0 : 1;
@@ -815,15 +947,111 @@ auto main(int argc, char ** argv) -> int
     glide.look={0.7f,0.f,1.f};
     glide.entry=1.f;
     picture(glide,draw(g,glide));
+    // Same game atmosphere kind, different measured mixtures.
+    scene_t mixture_a{surface}, mixture_b{surface};
+    mixture_a.name="mixture_co2";
+    mixture_b.name="mixture_ch4";
+    mixture_a.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","Radius":1079012.625,"SurfaceTemperature":181.729492,"SurfaceGravity":1.246973,"SurfacePressure":3026.60083,"AtmosphereComposition":[{"Name":"CarbonDioxide","Percent":100}]})","Test b",surface.radius);
+    mixture_b.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","Radius":1079012.625,"SurfaceTemperature":181.729492,"SurfaceGravity":1.246973,"SurfacePressure":3026.60083,"AtmosphereComposition":[{"Name":"Methane","Percent":100}]})","Test b",surface.radius);
+    auto const a=draw(g,mixture_a), b=draw(g,mixture_b);
+    double delta=0.;
+    for(std::size_t i=0;i<a.size();++i) delta+=std::abs(a[i]-b[i]);
+    check(mixture_a.scan.profile.valid && mixture_b.scan.profile.valid && delta > 0.001,
+          "different journal mixtures change the rendered scene");
+    picture(mixture_a,a);
+    picture(mixture_b,b);
     ID3D11Resource *depth{};
     g.depth->GetResource(&depth);
     auto plane = [&](float z) {
       std::vector<float> d(width*height,z > 0.f ? 1.f/z : 0.f);
       g.ctx->UpdateSubresource(depth,0,nullptr,d.data(),width*sizeof(float),0);
     };
+    scene_t clear_air{mixture_a};
+    clear_air.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","PlanetClass":"Rocky body","Radius":1079012.625,"SurfaceTemperature":181.729492,"SurfaceGravity":1.246973,"SurfacePressure":3026.60083,"AtmosphereComposition":[{"Name":"CarbonDioxide","Percent":100}]})","Test b",surface.radius);
+    scene_t storm{clear_air};
+    storm.friction=1.2f;
+    storm.name="dust_day";
+    auto const dusty=draw(g,storm);
+    picture(storm,dusty);
+    auto const dust_delta=mean_difference(dusty,a);
+    check(measure(dusty).finite && dust_delta > 0.001 && measure(dusty).cover > measure(a).cover,
+          "dust: rocky Scan above threshold adds extinction");
+    scene_t later{storm};
+    later.seconds+=1.f/60.f;
+    check(mean_difference(dusty,draw(g,later))<0.001,"dust: continuous at 60 Hz");
+    scene_t unconfirmed{mixture_a};
+    unconfirmed.friction=1.2f;
+    check(mean_difference(a,draw(g,unconfirmed))==0.,"dust: unknown terrain stays clear");
+    scene_t weak{storm};
+    weak.friction=0.1f;
+    check(mean_difference(a,draw(g,weak))==0.,"dust: below threshold stays clear");
+    auto unchanged=[&](scene_t scene) {
+      auto const on=draw(g,scene);
+      scene.friction=0.f;
+      return measure(on).finite && mean_difference(on,draw(g,scene))==0.;
+    };
+    scene_t unlit{storm};
+    unlit.sun={-1.f,0.f,0.f};
+    check(unchanged(unlit),"dust: no light added in darkness");
+    scene_t above{storm};
+    above.eye=glide.eye;
+    above.look=glide.look;
+    check(unchanged(above),"dust: outside the boundary layer");
     plane(5.f);
+    check(unchanged(storm),"dust: nearby geometry unchanged");
     auto const near_m{measure(draw(g,surface))};
     auto const blocked{measure(draw(g,glide))};
+    plane(7500.f);
+    auto const far_dust=draw(g,storm);
+    auto const far_clear=draw(g,clear_air);
+    clear_air.name="plane_clear";
+    picture(clear_air,far_clear);
+    storm.name="plane_dust";
+    picture(storm,far_dust);
+    check(measure(far_dust).cover > measure(far_clear).cover + 0.01,
+          "dust: reduces visibility across a distant plane");
+    auto moving=storm;
+    moving.seconds+=120.f;
+    auto moving_clear=moving;
+    moving_clear.friction=0.f;
+    auto const moved=draw(g,moving), background=draw(g,moving_clear);
+    moving.name="plane_later";
+    picture(moving,moved);
+    double drift{};
+    for(std::size_t i=3;i<moved.size();i+=4)
+      drift+=std::abs((moved[i]-background[i])-(far_dust[i]-far_clear[i]));
+    check(drift>0.01,"dust: gusts move over a fixed depth plane");
+    plane(500.f);
+    check(measure(draw(g,storm)).cover < measure(far_dust).cover,
+          "dust: less extinction on a shorter path");
+    std::printf("dust: mean delta %.6f, plane alpha %.5f -> %.5f\n",dust_delta,measure(far_clear).cover,measure(far_dust).cover);
+    plane(0.f);
+    auto wet=surface;
+    wet.kind=atmosphere_kind_e::water;
+    wet.weather=0.f;
+    wet.scan=warm_water_scan(wet.radius);
+    wet.name="water_rain_off";
+    auto const before_rain=draw(g,wet);
+    picture(wet,before_rain);
+    wet.name="water_rain_on";
+    wet.water_gain=1.f;
+    auto const rain=draw(g,wet);
+    picture(wet,rain);
+    check(measure(rain).finite && mean_difference(rain,before_rain)>0.0001,"water: humid daylight scene renders local rain");
+    wet.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","Radius":1079012.625,"SurfaceTemperature":250,"SurfaceGravity":1.25,"SurfacePressure":160,"AtmosphereComposition":[{"Name":"Water","Percent":50},{"Name":"Nitrogen","Percent":50}]})","Test b",wet.radius);
+    wet.name="water_ice_on";
+    auto const ice=draw(g,wet);
+    picture(wet,ice);
+    wet.water_gain=0.f;
+    wet.name="water_ice_off";
+    auto const before_ice=draw(g,wet);
+    picture(wet,before_ice);
+    check(measure(ice).finite && mean_difference(ice,before_ice)>0.0001,"water: cold moist scene renders ice crystals");
+    wet.water_gain=1.f;
+    wet.sun={-1.f,0.f,0.f};
+    auto const dark_ice=draw(g,wet);
+    wet.water_gain=0.f;
+    check(mean_difference(dark_ice,draw(g,wet))==0.,"water: no precipitation light in planetary shadow");
     plane(7500.f);
     auto const far_m{measure(draw(g,surface))};
     surface.haze=0.f;
@@ -831,6 +1059,107 @@ auto main(int argc, char ** argv) -> int
     check(near_m.finite && far_m.finite && near_m.cover < 0.001 && far_m.cover > near_m.cover + 0.015
           && far_m.cover > dry.cover && blocked.light < 0.001, "depth clips glow and clouds, distant terrain loses contrast");
     std::printf("scan plane cover: 5 m %.6f, 7500 m %.6f, no aerosols %.6f\n",near_m.cover,far_m.cover,dry.cover);
+    plane(0.f);
+    // A valley below the mean sphere, looking across an unresolved horizon.
+    scene_t valley{surface};
+    valley.name="valley_no_depth";
+    valley.eye={0.9999f,0.f,0.f};
+    valley.look={1.f,0.f,0.5f};
+    auto const valley_pixels=draw(g,valley);
+    check(measure(valley_pixels).finite, "unresolved valley horizon remains finite");
+    picture(valley,valley_pixels);
+    valley.fog=1.f;
+    check(mean_difference(valley_pixels,draw(g,valley))==0.,"fog: no invented terrain without depth");
+    scene_t hills{clear_air};
+    hills.eye={1.f+370.f/hills.radius,0.f,0.f};
+    hills.look={hills.eye.x,0.f,1.f};
+    hills.sun={0.42f,0.65f,0.63f};
+    auto const terrain=terrain_depth(width,height);
+    auto upload=[&](std::vector<float> const & data) {
+      g.ctx->UpdateSubresource(depth,0,nullptr,data.data(),width*sizeof(float),0);
+    };
+    upload(terrain);
+    hills.name="hills_clear";
+    auto const clear_hills=draw(g,hills);
+    picture(hills,landscape(clear_hills,terrain,hills.sun));
+    hills.fog=1.f;
+    hills.name="hills_fog";
+    auto const foggy=draw(g,hills);
+    picture(hills,landscape(foggy,terrain,hills.sun));
+    double floor_gain{},ridge_gain{};
+    int floors{},ridges{};
+    for(UINT i{};i<width*height;++i)
+      {
+      if(terrain[i]<=0.f) continue;
+      float const z=1.f/terrain[i];
+      if(z<1200.f || z>5200.f) continue;
+      float const h=370.f+(0.5f*height-(i/width+0.5f))*z/(0.8660254f*height);
+      double const added=foggy[4*i+3]-clear_hills[4*i+3];
+      if(h<0.f) {floor_gain+=added; ++floors;}
+      if(h>240.f) {ridge_gain+=added; ++ridges;}
+      }
+    floor_gain/=std::max(floors,1);
+    ridge_gain/=std::max(ridges,1);
+    std::printf("fog: floor %.5f (%d), ridge %.5f (%d)\n",floor_gain,floors,ridge_gain,ridges);
+    check(measure(foggy).finite && floors>100 && ridges>100 && floor_gain>0.02 && floor_gain>5.*ridge_gain,
+          "fog: stronger in depressions than on peaks");
+    auto no_fog_delta=[&](scene_t scene) {
+      auto const with=draw(g,scene);
+      scene.fog=0.f;
+      return mean_difference(with,draw(g,scene));
+    };
+    auto dark=hills;
+    dark.sun={-1.f,0.f,0.f};
+    check(no_fog_delta(dark)==0.,"fog: no self-illumination at night");
+    auto high=hills;
+    high.eye.x=high.look.x=1.f+22000.f/high.radius;
+    check(no_fog_delta(high)==0.,"fog: high altitude cutoff");
+    auto shallow=hills;
+    shallow.fog_height=25.f;
+    check(measure(draw(g,shallow)).cover<measure(foggy).cover,"fog: shallower layer reduces extinction");
+    auto wind=hills;
+    wind.seconds+=120.f;
+    auto wind_pixels=draw(g,wind);
+    wind.name="hills_wind";
+    picture(wind,landscape(wind_pixels,terrain,wind.sun));
+    wind.fog=0.f;
+    auto const wind_clear=draw(g,wind);
+    double transported{};
+    for(std::size_t i=3;i<wind_pixels.size();i+=4)
+      transported+=std::abs((wind_pixels[i]-wind_clear[i])-(foggy[i]-clear_hills[i]));
+    check(transported>0.1,"fog: density field moves over stationary ground");
+    auto warm=hills;
+    warm.kind=atmosphere_kind_e::water;
+    warm.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","Radius":1079012.625,"SurfaceTemperature":310,"SurfaceGravity":4.707,"SurfacePressure":7000,"AtmosphereComposition":[{"Name":"Water","Percent":95},{"Name":"Nitrogen","Percent":5}]})","Test b",warm.radius);
+    warm.sun={0.14f,0.07f,1.f};
+    warm.name="hills_warm";
+    auto const lit=draw(g,warm);
+    picture(warm,landscape(lit,terrain,warm.sun));
+    warm.fog=0.f;
+    warm.name="hills_warm_clear";
+    auto const warm_clear=draw(g,warm);
+    picture(warm,landscape(warm_clear,terrain,warm.sun));
+    check(measure(lit).finite && measure(lit).cover>measure(warm_clear).cover,"fog: sunlit warm water mixture");
+    warm.fog=1.f;
+    warm.sun={0.14f,0.07f,-1.f};
+    auto const back=draw(g,warm);
+    warm.fog=0.f;
+    auto const back_clear=draw(g,warm);
+    auto const source_light=[](auto const & with, auto const & without) {
+      double light{};
+      for(std::size_t i{};i<with.size();i+=4)
+        {
+        if(without[i+3]>.95f) continue;
+        double const trans=(1.-with[i+3])/(1.-without[i+3]);
+        light+=with[i]-trans*without[i];
+        }
+      return light;
+    };
+    check(source_light(lit,warm_clear)>source_light(back,back_clear),"fog: forward scattering towards the star");
+    upload(terrain_depth(width,height,true));
+    check(no_fog_delta(hills)<0.0001,"fog: flat ground stays clear");
+    plane(20.f);
+    check(no_fog_delta(hills)==0.,"fog: foreground protected");
     plane(0.f);
     depth->Release();
     }
@@ -848,6 +1177,25 @@ auto main(int argc, char ** argv) -> int
     day_no_aurora.aurora = false;
     measure_t const day_plain{measure(draw(g, day_no_aurora))};
     picture(day, day_p);
+    if(k.kind==atmosphere_kind_e::carbon_dioxide && shaders.empty())
+      {
+      scene_t fronts{day};
+      fronts.name="fronts_on";
+      fronts.radius=3687046.f;
+      fronts.eye={1.6f,0.5f,0.2f};
+      auto const on=draw(g,fronts);
+      picture(fronts,on);
+      fronts.name="fronts_off";
+      fronts.fronts=0.f;
+      auto const off=draw(g,fronts);
+      picture(fronts,off);
+      check(measure(on).finite && measure(off).finite && mean_difference(on,off)>1e-6,
+            "fronts: isolated switch changes cloud field");
+      fronts.weather=0.f;
+      auto const calm=draw(g,fronts);
+      fronts.fronts=1.f;
+      check(mean_difference(calm,draw(g,fronts))==0.,"fronts: disabling weather suppresses bands");
+      }
     // the next frame, 1/60 s on: nothing jumps
     scene_t next{day};
     next.seconds += 1.f / 60.f;
@@ -915,6 +1263,18 @@ auto main(int argc, char ** argv) -> int
     // Also retain the original contrast test for the single-deck baseline.
     scene_t baseline{night};
     baseline.upper = 0.f;
+    // The reference ratio was measured at 320x160 with a 16 px limb band.
+    // Record native contrast too, then match the angular width of that band.
+    if(width!=320u)
+      {
+      auto const native=measure(draw(g,baseline));
+      baseline.aurora=false;
+      auto const unlit=measure(draw(g,baseline));
+      std::printf("      %s native single-deck light %.7f, without aurora %.7f\n",n.c_str(),native.light,unlit.light);
+      check(native.light>unlit.light+1e-6,(what+"native aurora adds light").c_str());
+      baseline.aurora=true;
+      baseline.edge_pixel_scale=static_cast<float>(width)/320.f;
+      }
     auto const bright{measure(draw(g,baseline))};
     baseline.aurora = false;
     check(bright.light > 3.0 * measure(draw(g,baseline)).light + 1e-6, (what + "single-deck aurora contrast").c_str());

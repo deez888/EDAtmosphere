@@ -153,6 +153,7 @@ namespace edworld
     ///\brief (PoC) the clouds as a volume instead of a layer; its floor and top over the surface, as parts of the
     /// planet's radius, how many steps a ray takes through it and how thick it is
     bool clouds_volume{true};
+    bool atmosphere_physics{true};
     float clouds_bottom{0.003f};
     float clouds_top{0.012f};
     float clouds_steps{32.f};
@@ -240,6 +241,11 @@ namespace edworld
     /// day side under the star for a slow turn, bands by latitude and patches for a faster one); 1 = as the design
     /// gives, 0 = none, 2 = twice as strong
     float clouds_weather{1.f};
+    float cloud_fronts{1.f};
+    float valley_fog{1.f};
+    float valley_fog_height_m{120.f};
+    float dust_friction_ms{};  // scenario friction velocity, m/s. Zero disables dust.
+    float water_precipitation_gain{};
     ///\brief strength of the additional approximate atmospheric scattering (0 disables it)
     float atmosphere_scatter{0.35f};
     float upper_clouds{1.f};

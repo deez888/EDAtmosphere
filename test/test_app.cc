@@ -715,6 +715,10 @@ namespace
     out.clouds_haze = -1.f;
     out.clouds_size_var = 5.f;
     out.clouds_weather = -3.f;
+    out.cloud_fronts = -2.f;
+    out.valley_fog = 3.f;
+    out.valley_fog_height_m = -40.f;
+    out.dust_friction_ms = 8.f;
     out.clouds_physics_intensity = -1.f;
     out.clouds_tint = -2.f;
     out.aurora_gain = 10.f;
@@ -722,6 +726,8 @@ namespace
     out.aurora_dance = -1.f;
     settings_t held{out};
     clouds_settings_held(held);
+    check(held.cloud_fronts==0.f && held.dust_friction_ms==5.f, "weather: settings clamped");
+    check(held.valley_fog==2.f && held.valley_fog_height_m==20.f, "fog: strength and height clamped");
     std::array<float, clouds_value_count> before{}, after{};
     (void)clouds_values(out, out, planet, frame, before);
     (void)clouds_values(held, held, planet, frame, after);
@@ -813,6 +819,9 @@ namespace
     live.clouds_far_steps = 20.f;
     live.clouds_haze = 0.25f;
     live.clouds_weather = 1.5f;
+    live.cloud_fronts = 0.6f;
+    live.valley_fog = 1.5f;
+    live.valley_fog_height_m = 96.f;
     // the other live fields clouds_values reads, off their defaults (start keeps those): one read from start shows
     live.clouds_hide_below_px = 30.f;
     live.clouds_full_from_px = 120.f;
@@ -845,6 +854,31 @@ namespace
     (void)clouds_values(start, live, planet, frame, split);
     (void)clouds_values(merged, merged, planet, frame, whole);
     (void)clouds_values(live, start, planet, frame, swapped);
+    check(split[139]==0.6f && split[138]==0.f,"weather: front control and no dust by default");
+    check(split[140]==1.5f && split[141]==96.f, "fog: live controls reach shader");
+    clouds_frame_t vacuum{frame};
+    vacuum.scan.confirmed_airless=true;
+    (void)clouds_values(start,live,planet,vacuum,after);
+    check(after[140]==0.f, "fog: airless scan suppresses layer");
+    clouds_frame_t sandy{frame};
+    sandy.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","PlanetClass":"Rocky body","Radius":1500000,"SurfaceTemperature":170,"SurfaceGravity":1.2,"SurfacePressure":6000,"AtmosphereComposition":[{"Name":"Ammonia","Percent":100}]})","Test b",planet.radius);
+    live.dust_friction_ms=1.2f;
+    (void)clouds_values(start,live,planet,sandy,after);
+    check(after[138]>0.f && after[138]<=1.f,"dust: live strength reaches shader constants");
+    live.atmosphere_physics=false;
+    (void)clouds_values(start,live,planet,sandy,after);
+    check(after[138]==0.f,"dust: disabled with physics");
+    live.atmosphere_physics=true;
+    sandy.scan.radius+=20.;
+    (void)clouds_values(start,live,planet,sandy,after);
+    check(after[138]==0.f,"dust: no stale profile on radius mismatch");
+    live.cloud_fronts=nan;
+    live.valley_fog=nan;
+    live.valley_fog_height_m=nan;
+    live.dust_friction_ms=nan;
+    clouds_settings_held(live);
+    check(live.dust_friction_ms==0.f && live.cloud_fronts==0.f,"weather: nonfinite inputs disabled");
+    check(live.valley_fog==0.f && live.valley_fog_height_m==120.f, "fog: invalid settings handled");
     check(std::memcmp(split.data(), whole.data(), sizeof(split)) == 0
             and std::memcmp(split.data(), swapped.data(), sizeof(split)) != 0,
           "clouds values: the start-only settings from start, the live ones from live");

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDPlanetary Effects · Сравнение сцен</title>
+<style>
+*{box-sizing:border-box}
+body{background:#090f18;color:#f2f6fc;font:16px/1.5 "Segoe UI",sans-serif;margin:0}
+main{max-width:880px;margin:auto;padding:6vh 5vw 4vh}
+header{display:flex;justify-content:space-between;color:#91c9e6;font:12px/1.6 Consolas,monospace;letter-spacing:1px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.15;letter-spacing:-.03em;margin:28px 0 18px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 16px}
+button{font:inherit;font-size:14px;background:#151e2a;border:1px solid #354354;color:#c9d8ea;padding:7px 14px;border-radius:20px;cursor:pointer}
+button:hover{border-color:#91c9e6}
+button[aria-pressed=true]{color:#111820;background:#ffc785;border-color:#ffc785}
+figure{margin:0}
+#pair{position:relative;background:black;border-radius:8px;overflow:hidden;--cut:50%}
+img{display:block;width:100%;height:auto}
+#left{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#pair:after{content:"";position:absolute;top:0;bottom:0;left:var(--cut);border-left:2px solid #ffc785}
+input{width:100%;margin:12px 0;accent-color:#ffc785;cursor:ew-resize}
+figcaption{display:flex;justify-content:space-between;gap:12px;font-size:14px;font-weight:600}
+p,footer{color:#b4c3d6}footer{border-top:1px solid #283749;padding-top:16px;font-size:14px}
+</style>
+<main>
+<header><span>EDPLANETARY EFFECTS</span><span>PREVIEW 04</span></header>
+<h1>Туман в долинах и погода</h1>
+<nav aria-label="Сцена"></nav>
+<figure>
+<div id="pair"><img id="right" alt=""><img id="left" alt=""></div>
+<input id="cut" type="range" min="0" max="100" value="50" aria-label="Положение границы сравнения">
+<figcaption><span id="a"></span><span id="b"></span></figcaption>
+</figure>
+<p id="note" aria-live="polite"></p>
+<footer>Синтетические кадры Direct3D 11. Рельеф долины построен для теста. Чёрные участки в остальных сценах показывают фон. Передвинь ползунок влево, чтобы увидеть весь кадр с эффектом.</footer>
+</main>
+<script>
+const scenes = [
+  ['Низкая звезда','hills_warm_clear','hills_warm','Без тумана','С туманом','Свет проходит вдоль долины. Рассеяние усиливается в направлении звезды. Для теста задана смесь с 95% водяного пара при 310 К и 7000 Па.'],
+  ['Долина днём','hills_clear','hills_fog','Без тумана','С туманом','Взгляд с высоты 370 м над средним радиусом планеты. Между склонами виден холодный оттенок аэрозольной дымки. Максимальная глубина слоя 120 м.'],
+  ['Движение тумана','hills_fog','hills_wind','Начало','Через 120 с','Рельеф и камера зафиксированы. Ветер сдвигает неоднородности в долине и облака над ней.'],
+  ['Дождь','water_rain_off','water_rain_on','Без осадков','Дождь','Синтетическая атмосфера при 280 К и 2000 Па с парциальным давлением воды 1000 Па.'],
+  ['Ледяные кристаллы','water_ice_off','water_ice_on','Без осадков','Ледяные кристаллы','Синтетическая атмосфера при 250 К и 160 Па с парциальным давлением воды 80 Па.'],
+  ['У поверхности','mixture_co2','dust_day','Без пыли','Пыль · 1,2 м/с','Атмосфера CO₂ при 181,73 К и 3027 Па. Параметр 1,2 м/с задаёт скорость трения у поверхности. Пыль меняет оттенок горизонта.'],
+  ['Дальняя видимость','plane_clear','plane_dust','Без пыли','С пылью','Одна и та же плоскость глубины на расстоянии 7,5 км по оси камеры. Видно, как неоднородный слой пыли рассеивает свет.'],
+  ['Перенос ветром','plane_dust','plane_later','Начало','Через 120 с','Положение камеры и плоскости сохраняется. Поле пыли смещается с заданным ветром нижнего слоя.'],
+  ['С орбиты','fronts_off','fronts_on','Базовая погода','С фронтами','Одинаковые освещение, ветер и радиус планеты. Меняется только вклад фронтов в покрытие облаками.']
+];
+const el=id=>document.getElementById(id);
+function show(i){
+  const [title,l,r,a,b,note]=scenes[i];
+  for(const [side,file,caption] of [['left',l,a],['right',r,b]]){
+    el(side).src='preview/'+file+'.png';
+    el(side).alt=title+' — '+caption;
+  }
+  el('a').textContent=a;
+  el('b').textContent=b;
+  el('note').textContent=note;
+  document.querySelectorAll('nav button').forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)));
+}
+scenes.forEach(([label],i)=>{
+  const btn=document.createElement('button');
+  btn.textContent=label;
+  btn.onclick=()=>show(i);
+  document.querySelector('nav').append(btn);
+});
+el('cut').oninput=()=>el('pair').style.setProperty('--cut',el('cut').value+'%');
+show(0);
+</script>
+</html>

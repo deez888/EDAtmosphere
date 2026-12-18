@@ -1,4 +1,4 @@
-// edworld: the clouds' constant buffer (clouds3d.hlsl's `clouds` at b4, 136 floats) made of the settings, the planet
+// edworld: the clouds' constant buffer (clouds3d.hlsl's `clouds` at b4, 144 floats) made of the settings, the planet
 // as read and the frame. One place for the game's draw (hooks.cc, from what it read) and the render test
 // (test/render_test.cc, from a scene of its own), so the test draws what the game gets.
 #pragma once
@@ -6,6 +6,8 @@
 #include "atmosphere_kind.h"
 #include "atmosphere_scattering.h"
 #include "aurora.h"
+#include "dust.h"
+#include "water_precipitation.h"
 #include "fits.h"
 #include "runtime.h"
 
@@ -16,7 +18,7 @@
 
 namespace edworld
   {
-  inline constexpr std::size_t clouds_value_count{136u};
+  inline constexpr std::size_t clouds_value_count{144u};
 
   ///\brief the planet the clouds are for, as read off the game (hooks.cc) or set by a test
   struct clouds_planet_t
@@ -90,6 +92,10 @@ namespace edworld
     s.clouds_haze = std::max(s.clouds_haze, 0.f);
     s.clouds_size_var = std::clamp(s.clouds_size_var, 0.f, 0.9f);
     s.clouds_weather = std::clamp(s.clouds_weather, 0.f, 2.f);
+    s.cloud_fronts = std::isfinite(s.cloud_fronts) ? std::clamp(s.cloud_fronts, 0.f, 1.f) : 0.f;
+    s.valley_fog = std::isfinite(s.valley_fog) ? std::clamp(s.valley_fog, 0.f, 2.f) : 0.f;
+    s.valley_fog_height_m = std::isfinite(s.valley_fog_height_m) ? std::clamp(s.valley_fog_height_m, 20.f, 400.f) : 120.f;
+    s.dust_friction_ms = std::isfinite(s.dust_friction_ms) ? std::clamp(s.dust_friction_ms, 0.f, 5.f) : 0.f;
     // as atmosphere_clouds and atmosphere_clouds_tinted take them: below 0 (and NaN) as 0, no top
     s.clouds_physics_intensity = s.clouds_physics_intensity > 0.f ? s.clouds_physics_intensity : 0.f;
     s.clouds_tint = s.clouds_tint > 0.f ? s.clouds_tint : 0.f;
@@ -100,7 +106,7 @@ namespace edworld
     s.aurora_dance = std::clamp(s.aurora_dance, 0.f, 2.f);
     }
 
-  ///\brief values 0..135 of the clouds' buffer: the start-only fields from `start`, the live ones from `s` (the game
+  ///\brief values 0..143 of the clouds' buffer: the start-only fields from `start`, the live ones from `s` (the game
   /// gives the two from their own places; a test may give the same settings twice)
   inline auto clouds_values(settings_t const & start, settings_t const & s, clouds_planet_t const & p,
                             clouds_frame_t const & f, std::array<float, clouds_value_count> & v) -> clouds_report_t
@@ -152,19 +158,42 @@ namespace edworld
     if(not by_kind)
       return report;
 
-    v[132] = atmospheric_height_ratio(p.kind, p.radius, f.scan);
+    planet_scan_t scan{f.scan};
+    if(!s.atmosphere_physics) scan.profile = {}; // legacy single-gas approximation
+    v[138] = dust_activity(scan, p.radius, s.dust_friction_ms);
+    v[139] = std::isfinite(s.cloud_fronts) ? std::clamp(s.cloud_fronts, 0.f, 1.f) : 0.f;
+    if(!scan.confirmed_airless && std::isfinite(s.valley_fog) && std::isfinite(s.valley_fog_height_m))
+      {
+      v[140] = std::clamp(s.valley_fog, 0.f, 2.f);
+      v[141] = std::clamp(s.valley_fog_height_m, 20.f, 400.f);
+      v[142] = 1.f; // generic aerosol layer
+      if(scan.profile.valid && scan.matches(p.radius) && scan.water_vapor_pa > 0.)
+        {
+        double const sat=water_saturation_pa(scan.kelvin);
+        if(sat>0.)
+          v[142] += 0.45f * static_cast<float>(std::clamp((scan.water_vapor_pa / sat - 0.75) / 0.25, 0., 1.));
+        }
+      }
+    v[132] = atmospheric_height_ratio(p.kind, p.radius, scan);
+    v[136] = 1.f;
+    v[137] = 1.f;
     v[133] = 1.f; // normalized mass column
     v[134] = 1.f; // normalized surface density
     v[135] = 1.f; // lower cloud cover multiplier
-    if(f.scan.matches(p.radius))
+    if(scan.matches(p.radius))
       {
       auto const & gas{atmosphere_physics_table[static_cast<std::size_t>(p.kind)-1u]};
-      double const density{f.scan.pressure * (gas.molar * 0.001) / (8.314462618 * f.scan.kelvin)};
+      double const density{f.scan.pressure * (scan.profile.valid ? scan.profile.molar : gas.molar * 0.001) / (8.314462618 * scan.kelvin)};
       v[133] = static_cast<float>(std::clamp(f.scan.pressure / f.scan.gravity / 2400., 0.05, 2.5));
       v[134] = static_cast<float>(std::clamp(density / 0.09, 0.001, 4.));
+      if(scan.profile.valid) {
+        v[135] = static_cast<float>(0.65 + 0.35 * scan.profile.lower_cond);
+        v[136] = static_cast<float>(0.65 + 0.35 * scan.profile.upper_cond);
+        v[137] = static_cast<float>(std::clamp(scan.profile.number_factor, 0.1, 15.));
+      }
       double const saturation{co2_vapour_pressure(f.scan.kelvin)};
       // Surface saturation is a weak prior, not a forecast of higher-level cloud.
-      if(f.scan.pure_co2 && p.kind == atmosphere_kind_e::carbon_dioxide && saturation > 0.)
+      if(!scan.profile.valid && scan.pure_co2 && p.kind == atmosphere_kind_e::carbon_dioxide && saturation > 0.)
         v[135] = static_cast<float>(0.8 + 0.2 * std::clamp(f.scan.pressure / saturation, 0., 1.));
       }
     if(std::abs(f.entry_radius - p.radius) >= 4.f) v[130] = 0.f;

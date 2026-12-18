@@ -1,32 +1,42 @@
-# EDAtmosphere · Preview 03
+# EDPlanetary Effects
 
-**Elite Dangerous Odyssey · Windows x64 · Direct3D 11 · RU / EN**
+**[Скачать Preview 4 для Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-4/EDPlanetary-Effects-Preview-4-Windows.zip)** · [Установка](docs/INSTALL-RU.md) · [English](README-EN.md) · [Научная модель](docs/SCIENCE-RU.md)
 
-[**Скачать сборку / Download ZIP**](releases/EDAtmosphere-Preview-3-Windows.zip) · [Инструкция](README-RU.md) · [English](README-EN.md) · [Разработка / Build](DEVELOPMENT.md)
+![Туман между горными грядами с высоты 598 м в Elite Dangerous Odyssey](media/screenshots/cockpit.png)
 
-![Approach to HIP 35985 6 b](media/screenshots/limb.jpg)
+На высоте 598 м хорошо видно, как светлая дымка заполняет низины, а вершины выступают над ней. **EDPlanetary Effects** продолжает EDAtmosphere и добавляет погоду на существующих планетах Elite Dangerous Odyssey.
 
-Облака в два слоя, дымка на дальнем рельефе и свечение при планировании на существующих атмосферных планетах. Мод не добавляет новые места посадки. Скачайте ZIP и откройте **START.html**. Для установки нужны только два файла.
+## С поверхности
 
-Two cloud layers, aerial perspective and glide glow for existing atmospheric worlds. Landing permissions are unchanged. Download the ZIP and open **START.html**, then choose **English**. Only two files go into the game folder.
+| Оригинальная игра | С модом |
+| :---: | :---: |
+| [![Вид на долину без мода](media/screenshots/valley-stock.png)](media/screenshots/valley-stock.png) | [![Долина с облаками и дымкой](media/screenshots/valley-mod.png)](media/screenshots/valley-mod.png) |
+| [![ТРП на фоне звёздного неба](media/screenshots/srv-stock.png)](media/screenshots/srv-stock.png) | [![ТРП под светлым облачным небом](media/screenshots/srv-mod.png)](media/screenshots/srv-mod.png) |
 
-| Шаг | Русский | English |
-|---|---|---|
-| 01 | Закройте игру. Распакуйте ZIP. | Close the game and extract the ZIP. |
-| 02 | Найдите `EliteDangerous64.exe` в папке Odyssey. | Locate `EliteDangerous64.exe` inside the Odyssey folder. |
-| 03 | Сохраните копии старых файлов. Проверьте совместимость других DLL. | Back up existing files. Check other DLLs for compatibility. |
-| 04 | Скопируйте `d3d11.dll` и `edworld.ini` рядом с EXE. | Copy `d3d11.dll` and `edworld.ini` next to the EXE. |
-| 05 | Запустите Odyssey. Посмотрите на HIP 35985 6 b. | Launch Odyssey. Try HIP 35985 6 b. |
+Игровые снимки с близких ракурсов. Нажмите на кадр, чтобы открыть оригинал.
 
-[![Поддержать / Donate](media/support/button.svg)](SUPPORT.md)
+## От орбиты до посадки
 
-## Полёт / Flight
+С орбиты видны два слоя облаков и протяжённые фронты. При снижении появляется свечение по краям кабины. У поверхности ветер переносит пыль и туман, а под облаками при подходящем составе и температуре возможны дождь и ледяные кристаллы. На ночной стороне ищите полярные сияния.
 
-| Вход / Entry | Горизонт / Horizon |
-|---|---|
-| ![Glide](media/screenshots/entry.jpg) | ![Haze](media/screenshots/horizon.jpg) |
-| ![On foot](media/screenshots/ship.jpg) | ![Orbit](media/screenshots/far-orbit.jpg) |
+Параметры атмосферы мод берёт из игрового журнала. По ним он оценивает плотность газа и условия конденсации. Видимые склоны определяют, где собирается туман. [Формулы, исследования и ограничения](docs/SCIENCE-RU.md)
 
-[Галерея / Gallery](media/screenshots) · [Тестовые кадры / Shader tests](media/validation) · [Сборка / Development](DEVELOPMENT.md) · [Исходный README / Upstream](README-edworld.md)
+## Установка
 
-Based on [edworld by Artur Bać](https://github.com/arturbac/edworld). [MIT](LICENSE) · [Third-party notices](NOTICE) · [Licenses](media/licenses). Elite Dangerous is a trademark of Frontier Developments. Unofficial fan project. Gameplay and game artwork remain subject to their respective rights. Review the [Frontier EULA](https://store.steampowered.com/eula/359320_eula_0) before installing.
+1. Закройте игру и распакуйте [архив релиза](https://github.com/deez888/EDPlanetary-Effects/releases/tag/preview-4).
+2. Найдите папку Odyssey с `EliteDangerous64.exe`. Сохраните копии прежних `d3d11.dll` и `edworld.ini`.
+3. Скопируйте эти два файла из архива рядом с EXE и запустите игру. Если у вас уже есть другой графический загрузчик, сначала проверьте [совместимость и порядок обновления](docs/INSTALL-RU.md).
+
+В комплекте все погодные эффекты включены. В распакованном архиве откройте `preview.html`, чтобы сравнить девять тестовых сцен с помощью ползунка.
+
+[Сборка и тесты](docs/BUILD-RU.md) · [История версий](CHANGELOG.md) · [Планы](docs/ROADMAP-RU.md)
+
+## Участники · Contributors
+
+- [deez888](https://github.com/deez888) — автор проекта, художественное направление, игровые испытания и скриншоты.
+- [Artur Bać](https://github.com/arturbac) — автор [edworld](https://github.com/arturbac/edworld), графической основы проекта.
+- [OpenAI](https://openai.com/) — помощь в разработке через Codex, включая шейдеры, численные проверки и документацию.
+
+[![Поддержать проект](media/support/button.svg)](SUPPORT.md)
+
+Неофициальный проект сообщества. Elite Dangerous и изображённые игровые материалы принадлежат Frontier Developments. [MIT](LICENSE) · [Авторы и лицензии компонентов](NOTICE)
