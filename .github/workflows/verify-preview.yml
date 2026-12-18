@@ -1,0 +1,48 @@
+name: Verify Preview 4 distribution
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+jobs:
+  verify:
+    if: github.repository_id == '1501098097' && github.ref == 'refs/heads/edatmosphere'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      ZIP: EDPlanetary-Effects-Preview-4-Windows.zip
+      TYPE: https://github.com/deez888/EDPlanetary-Effects/attestations/release-integrity/v1
+    steps:
+      - name: Match the published ZIP and DLL to the tested local build
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --proto '=https' -fsSL --retry 2 --max-filesize 6104065 \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/preview-4/$ZIP" -o "$ZIP"
+          echo "da66182c2b6c254e51d84c83d4c8f02acef054fc4a68630c7a565817edbed997  $ZIP" | sha256sum -c -
+          unzip -p "$ZIP" EDPlanetary-Effects-Preview-4/d3d11.dll > d3d11.dll
+          echo "c1be5d6f58b528336f7b89a557fa6d253ad527851fdd2b904b8bd1ca2838d5c3  d3d11.dll" | sha256sum -c -
+      # This job verifies existing files. It does not claim to have built them.
+      - name: Attest the distribution hashes
+        id: attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: |
+            EDPlanetary-Effects-Preview-4-Windows.zip
+            d3d11.dll
+          predicate-type: ${{ env.TYPE }}
+          predicate: '{"release":"preview-4","tagCommit":"b8315730b52455af99b4a0b042f2b7f469656515","check":"SHA-256 match against the locally tested distribution"}'
+      - name: Check both signatures against the repository and workflow identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          for artifact in "$ZIP" d3d11.dll; do
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/verify-preview.yml" \
+              --predicate-type "$TYPE" --bundle "$BUNDLE"
+          done
