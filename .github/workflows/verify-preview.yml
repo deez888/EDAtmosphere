@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 5
     env:
       ZIP: EDPlanetary-Effects-Preview-4-Windows.zip
-      TYPE: https://github.com/deez888/EDPlanetary-Effects/attestations/release-integrity/v1
+      TYPE: https://github.com/deez888/EDAtmosphere/attestations/release-integrity/v1
     steps:
       - name: Match the published ZIP and DLL to the tested local build
         shell: bash

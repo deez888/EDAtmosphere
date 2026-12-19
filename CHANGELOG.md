@@ -1,12 +1,12 @@
 # Changelog
 
-## EDPlanetary Effects · Preview 5
+## EDAtmosphere · Preview 5
 
 Condensation now follows the rendered cloud layers. Moist, mixed-phase decks can produce local intracloud flashes. Thin upper clouds skip noise samples that cannot contribute to opacity. The offline gallery adds two comparisons. Set `cloud_lightning = 0` to disable flashes.
 
-## EDPlanetary Effects · Preview 4
+## EDAtmosphere · Preview 4
 
-The project continues EDAtmosphere under a new name. The Windows build adds terrain-aware valley fog, wind-driven density variation and directional illumination. Water saturation now uses the Wagner–Pruss curve for liquid water up to 373.15 K.
+The Windows build adds terrain-aware valley fog, wind-driven density variation and directional illumination. Water saturation now uses the Wagner–Pruss curve for liquid water up to 373.15 K.
 
 Preview 1 introduced cloud fronts. Preview 2 added drifting dust and a separate control for fronts. Preview 3 introduced water precipitation. Preview 4 includes all three stages. [Release notes](docs/RELEASE-4.md)
 

@@ -1,10 +1,10 @@
-# EDPlanetary Effects
+# EDAtmosphere
 
-**[Скачать Preview 5 для Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-5/EDPlanetary-Effects-Preview-5-Windows.zip)** · [Установка](docs/INSTALL-RU.md) · [Проверить файлы](docs/VERIFY.md) · [English](README-EN.md) · [Научная модель](docs/SCIENCE-RU.md) · [Смотреть EDAtmosphere на YouTube · 0:29](https://www.youtube.com/watch?v=OBNBOa6ZMzE&t=29s)
+**[Скачать Preview 5 для Windows x64](https://github.com/deez888/EDAtmosphere/releases/download/preview-5/EDPlanetary-Effects-Preview-5-Windows.zip)** · [Установка](docs/INSTALL-RU.md) · [Проверить файлы](docs/VERIFY.md) · [English](README-EN.md) · [Научная модель](docs/SCIENCE-RU.md) · [Смотреть EDAtmosphere на YouTube](https://www.youtube.com/watch?v=OBNBOa6ZMzE)
 
 ![Туман между горными грядами с высоты 598 м в Elite Dangerous Odyssey](media/screenshots/cockpit.png)
 
-На высоте 598 м хорошо видно, как светлая дымка заполняет низины, а вершины выступают над ней. **EDPlanetary Effects** продолжает EDAtmosphere и добавляет погоду на существующих планетах Elite Dangerous Odyssey.
+На высоте 598 м хорошо видно, как светлая дымка заполняет низины, а вершины выступают над ней. **EDAtmosphere** добавляет погоду на существующих планетах Elite Dangerous Odyssey.
 
 **В Preview 5** облачность зависит от условий на высоте каждого слоя. В плотных водяных облаках при подходящей температуре возможны короткие вспышки. Отключить их можно в edworld.ini через `cloud_lightning = 0`.
 
@@ -27,7 +27,7 @@
 
 ## Установка
 
-1. Закройте игру и распакуйте [архив релиза](https://github.com/deez888/EDPlanetary-Effects/releases/tag/preview-5).
+1. Закройте игру и распакуйте [архив релиза](https://github.com/deez888/EDAtmosphere/releases/tag/preview-5).
 2. Найдите папку Odyssey с `EliteDangerous64.exe`. Сохраните копии прежних `d3d11.dll` и `edworld.ini`.
 3. Скопируйте эти два файла из архива рядом с EXE и запустите игру. Если у вас уже есть другой графический загрузчик, сначала проверьте [совместимость и порядок обновления](docs/INSTALL-RU.md).
 

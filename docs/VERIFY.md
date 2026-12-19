@@ -1,6 +1,6 @@
 # Preview 5 · Проверка файлов / Verify files
 
-Для Preview 5 скачайте ZIP и файл .sha256 из [одного релиза](https://github.com/deez888/EDPlanetary-Effects/releases/tag/preview-5). В PowerShell из папки загрузки выполните команды ниже. При несовпадении не устанавливайте архив. Проверка файлов предыдущей версии приведена отдельно.
+Архивы Preview 4 и 5 сохранили исходные имена и контрольные суммы. Для Preview 5 скачайте ZIP и файл .sha256 из [одного релиза](https://github.com/deez888/EDAtmosphere/releases/tag/preview-5). В PowerShell из папки загрузки выполните команды ниже. При несовпадении не устанавливайте архив. Проверка файлов предыдущей версии приведена отдельно.
 
 Download both Preview 5 assets into the same folder and run the following in PowerShell. Stop if the checksum differs. The DLL has no Windows Authenticode signature.
 
@@ -29,12 +29,12 @@ Get-FileHash .\EDPlanetary-Effects-Preview-4\d3d11.dll -Algorithm SHA256
 
 ### GitHub CLI · Preview 4 only
 
-[GitHub Actions](https://github.com/deez888/EDPlanetary-Effects/actions/runs/50300528705) сверил оба файла с локальной сборкой и подписал результат. DLL Preview 4 поставляется без подписи Windows Authenticode. Проверка подтверждает совпадение байтов. Сборка выполнялась локально.
+[GitHub Actions](https://github.com/deez888/EDAtmosphere/actions/runs/50300528705) сверил оба файла с локальной сборкой и подписал результат. DLL Preview 4 поставляется без подписи Windows Authenticode. Проверка подтверждает совпадение байтов. Сборка выполнялась локально.
 
 GitHub Actions signed a statement that both files match the locally tested distribution. The workflow verified existing bytes. It did not build the binaries. The Preview 4 DLL has no Windows Authenticode signature.
 
 ```powershell
-$repo = 'deez888/EDPlanetary-Effects'
+$repo = 'deez888/EDAtmosphere'
 $type = "https://github.com/$repo/attestations/release-integrity/v1"
 foreach ($file in '.\EDPlanetary-Effects-Preview-4-Windows.zip', '.\EDPlanetary-Effects-Preview-4\d3d11.dll') {
     gh attestation verify $file --repo $repo --predicate-type $type --signer-workflow "$repo/.github/workflows/verify-preview.yml"

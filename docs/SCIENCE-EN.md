@@ -1,4 +1,4 @@
-# How EDPlanetary Effects builds a sky
+# How EDAtmosphere builds a sky
 
 The following equations describe Preview 5 of the mod. Frontier supplies journal and status data and renders the scene. The mod combines those inputs with atmospheric estimates and procedural weather. Local humidity, ground conditions and winds are uncertain.
 

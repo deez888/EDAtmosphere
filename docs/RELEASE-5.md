@@ -1,10 +1,10 @@
-# EDPlanetary Effects · Preview 5
+# EDAtmosphere · Preview 5
 
-[Скачать для Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-5/EDPlanetary-Effects-Preview-5-Windows.zip) · [Установка](https://github.com/deez888/EDPlanetary-Effects/blob/preview-5/docs/INSTALL-RU.md) · [Видео EDAtmosphere с 0:29](https://www.youtube.com/watch?v=OBNBOa6ZMzE&t=29s)
+[Скачать для Windows x64](https://github.com/deez888/EDAtmosphere/releases/download/preview-5/EDPlanetary-Effects-Preview-5-Windows.zip) · [Установка](https://github.com/deez888/EDAtmosphere/blob/edatmosphere/docs/INSTALL-RU.md) · [Видео EDAtmosphere](https://www.youtube.com/watch?v=OBNBOa6ZMzE)
 
 Внутри плотных водяных облаков теперь можно увидеть короткие вспышки. Для каждой планеты мод оценивает насыщение на высоте двух облачных слоёв. Выбор зависит от состава атмосферы и доступных данных сканирования. Вспышки можно отключить через `cloud_lightning = 0`. Разрядов до поверхности и грома в этой версии нет.
 
-![Вспышка в синтетической сцене D3D11](https://raw.githubusercontent.com/deez888/EDPlanetary-Effects/preview-5/docs/preview/flash_on.png)
+![Вспышка в синтетической сцене D3D11](https://raw.githubusercontent.com/deez888/EDAtmosphere/preview-5/docs/preview/flash_on.png)
 
 Откройте `preview.html` из распакованного архива, чтобы сравнить 11 пар тестовых кадров. Для установки закройте игру, сохраните прежние файлы и скопируйте `d3d11.dll` и `edworld.ini` рядом с `EliteDangerous64.exe`. Все эффекты включены. DLL без подписи Authenticode.
 
@@ -14,9 +14,9 @@
 
 ## English
 
-Preview 5 evaluates condensation at eight heights. Dense, moist clouds can light up briefly when a mixed-phase layer is plausible. This is a visual approximation. No ground strikes or thunder. Set `cloud_lightning = 0` to disable flashes. The linked video shows the earlier EDAtmosphere project. The ZIP includes eleven synthetic comparisons and a bilingual guide.
+Preview 5 evaluates condensation at eight heights. Dense, moist clouds can light up briefly when a mixed-phase layer is plausible. This is a visual approximation. No ground strikes or thunder. Set `cloud_lightning = 0` to disable flashes. The video shows an earlier version of EDAtmosphere. The ZIP includes eleven synthetic comparisons and a bilingual guide.
 
-[Install](https://github.com/deez888/EDPlanetary-Effects/blob/preview-5/README-EN.md) · [Science](https://github.com/deez888/EDPlanetary-Effects/blob/preview-5/docs/SCIENCE-EN.md) · [Verify download](https://github.com/deez888/EDPlanetary-Effects/blob/preview-5/docs/VERIFY.md)
+[Install](https://github.com/deez888/EDAtmosphere/blob/edatmosphere/README-EN.md) · [Science](https://github.com/deez888/EDAtmosphere/blob/edatmosphere/docs/SCIENCE-EN.md) · [Verify download](https://github.com/deez888/EDAtmosphere/blob/edatmosphere/docs/VERIFY.md)
 
 ## SHA-256
 

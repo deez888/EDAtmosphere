@@ -1,10 +1,10 @@
-# EDPlanetary Effects
+# EDAtmosphere
 
-**[Download Preview 5 for Windows x64](https://github.com/deez888/EDPlanetary-Effects/releases/download/preview-5/EDPlanetary-Effects-Preview-5-Windows.zip)** · [Verify download](docs/VERIFY.md) · [In-game comparisons](README.md) · [Science](docs/SCIENCE-EN.md) · [Русский](README.md) · [Watch EDAtmosphere on YouTube · 0:29](https://www.youtube.com/watch?v=OBNBOa6ZMzE&t=29s)
+**[Download Preview 5 for Windows x64](https://github.com/deez888/EDAtmosphere/releases/download/preview-5/EDPlanetary-Effects-Preview-5-Windows.zip)** · [Verify download](docs/VERIFY.md) · [In-game comparisons](README.md) · [Science](docs/SCIENCE-EN.md) · [Русский](README.md) · [Watch EDAtmosphere on YouTube](https://www.youtube.com/watch?v=OBNBOa6ZMzE)
 
 ![Valley fog from 598 metres above the surface](media/screenshots/cockpit.png)
 
-EDPlanetary Effects brings layered clouds, weather fronts, dust and precipitation to existing atmospheric worlds in Elite Dangerous Odyssey. It continues EDAtmosphere, built on [Artur Bać’s edworld](https://github.com/arturbac/edworld).
+EDAtmosphere brings layered clouds, weather fronts, dust and precipitation to existing atmospheric worlds in Elite Dangerous Odyssey. The mod builds on [Artur Bać’s edworld](https://github.com/arturbac/edworld).
 
 Preview 5 samples condensation at each cloud layer. Dense water clouds can briefly light up from within. [Flash](docs/preview/flash_on.png) · [Same test scene without the flash](docs/preview/flash_off.png)
 
