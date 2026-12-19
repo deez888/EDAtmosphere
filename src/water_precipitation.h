@@ -12,19 +12,6 @@ struct water_precipitation_t {
   bool rain{};
 };
 
-// Murphy & Koop over ice and Wagner & Pruss (IAPWS) over liquid water.
-// The rendering model stops at 373.15 K. Pressure in Pa, temperature in K.
-inline double water_saturation_pa(double kelvin) noexcept {
-  if(!(kelvin > 110. && kelvin <= 373.15)) return 0.;
-  if(kelvin < 273.16) return saturation_pressure("Water", kelvin);
-  constexpr double critical_k=647.096;
-  double const t=1.-kelvin/critical_k;
-  double const exponent=-7.85951783*t + 1.84408259*std::pow(t,1.5)
-                       -11.7866497*std::pow(t,3.) + 22.6807411*std::pow(t,3.5)
-                       -15.9618719*std::pow(t,4.) + 1.80122502*std::pow(t,7.5);
-  return 22064000.*std::exp(critical_k/kelvin*exponent);
-}
-
 inline auto water_precipitation(planet_scan_t const & scan, double radius, float gain) noexcept -> water_precipitation_t {
   if(!(gain > 0.f) || !std::isfinite(gain) || !scan.profile.valid ||
      !scan.matches(radius) || !(scan.water_vapor_pa > 0.)) return {};

@@ -1,4 +1,17 @@
-# Preview 4 · Проверка файлов / Verify files
+# Preview 5 · Проверка файлов / Verify files
+
+Для Preview 5 скачайте ZIP и файл .sha256 из [одного релиза](https://github.com/deez888/EDPlanetary-Effects/releases/tag/preview-5). В PowerShell из папки загрузки выполните команды ниже. При несовпадении не устанавливайте архив. Проверка файлов предыдущей версии приведена отдельно.
+
+Download both Preview 5 assets into the same folder and run the following in PowerShell. Stop if the checksum differs. The DLL has no Windows Authenticode signature.
+
+```powershell
+$zip = 'EDPlanetary-Effects-Preview-5-Windows.zip'
+$expected = (Get-Content "$zip.sha256" -Raw -ErrorAction Stop).Split(' ')[0]
+if ($expected -notmatch '^[a-f0-9]{64}$' -or (Get-FileHash $zip -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) { throw 'Checksum mismatch' }
+'OK'
+```
+
+## Preview 4 · Архив / Previous version
 
 Откройте PowerShell в папке с ZIP. Проверьте файлы до установки. При несовпадении SHA-256 не запускайте игру с этой DLL.
 
@@ -14,7 +27,7 @@ Get-FileHash .\EDPlanetary-Effects-Preview-4\d3d11.dll -Algorithm SHA256
 | ZIP | `da66182c2b6c254e51d84c83d4c8f02acef054fc4a68630c7a565817edbed997` |
 | d3d11.dll | `c1be5d6f58b528336f7b89a557fa6d253ad527851fdd2b904b8bd1ca2838d5c3` |
 
-## GitHub CLI
+### GitHub CLI · Preview 4 only
 
 [GitHub Actions](https://github.com/deez888/EDPlanetary-Effects/actions/runs/50300528705) сверил оба файла с локальной сборкой и подписал результат. DLL Preview 4 поставляется без подписи Windows Authenticode. Проверка подтверждает совпадение байтов. Сборка выполнялась локально.
 

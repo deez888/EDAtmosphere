@@ -1,6 +1,6 @@
 #pragma once
 #include "journal_json.h"
-#include "physics_profile.h"
+#include "cloud_phase.h"
 #include <cstdint>
 
 namespace edworld {
@@ -11,6 +11,7 @@ struct planet_scan_t {
   bool confirmed_airless{};
   bool rocky_surface{};
   double water_vapor_pa{};
+  std::array<cloud_phase_t,atmosphere_clouds_table.size()> decks{};
   bool matches(double r) const noexcept {
     return radius > 0 && std::abs(radius-r) < 4. && kelvin > 0 && gravity > 0 && pressure > 0;
   }
@@ -51,9 +52,13 @@ inline auto parse_planet_scan(std::string_view line, std::string_view body, doub
   s.pure_co2=x[2] > .99999;
   s.profile=make_profile(s.kelvin,s.pressure,s.gravity,x);
   if(s.profile.valid && root.str("AtmosphereType") != "None")
+    {
+    for(std::size_t k=0;k<s.decks.size();++k)
+      s.decks[k]=cloud_phase(atmosphere_clouds_table[k],s.radius,s.kelvin,s.pressure,s.gravity,s.profile.molar,x);
     for(std::size_t i{}; i < species.size(); ++i)
       if(species[i].name == "Water")
         s.water_vapor_pa = s.pressure * x[i];
+    }
   return s;
 }
 }

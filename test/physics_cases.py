@@ -89,3 +89,13 @@ for temp,expected in [(273.16,611.657),(300,3536.8),(310,6231.2),(373.15,101418.
 wet310,dry310,too_hot=run([water_scan(310,7000,95),water_scan(310,4000,95),water_scan(374,300000)])
 assert wet310["particles"]>0 and dry310["particles"]==too_hot["particles"]==0
 print("Water: four saturation references and three warm-atmosphere checks passed")
+
+storm, dry_cloud, hot_cloud, cold_cloud, vacuum, invalid, ref = run([
+    water_scan(280,2000), water_scan(280,2000,.001), water_scan(340,2000),
+    water_scan(240,2000), water_scan(280,0,AtmosphereType="None"),
+    water_scan(280,2000,Radius=1000010), water_scan(253.15,500)])
+assert storm['mixed']>.9 and storm['lower']>.5 and 0<=storm['upper']<=1.00001
+assert all(v['mixed']==0 for v in [dry_cloud,hot_cloud,cold_cloud,vacuum,invalid])
+assert math.isclose(ref["liquid"],125.5,rel_tol=.003)
+assert dry_cloud["lower"]<storm["lower"]
+print("Cloud layers: saturation, wet, dry, temperature limits, airless and wrong-body checks passed")

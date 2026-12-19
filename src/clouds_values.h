@@ -189,6 +189,15 @@ namespace edworld
       if(scan.profile.valid) {
         v[135] = static_cast<float>(0.65 + 0.35 * scan.profile.lower_cond);
         v[136] = static_cast<float>(0.65 + 0.35 * scan.profile.upper_cond);
+        auto const & phase=scan.decks[static_cast<std::size_t>(p.kind)-1u];
+        if(std::isfinite(s.cloud_phase_gain)) {
+          float const gain=std::clamp(s.cloud_phase_gain,0.f,1.f);
+          if(phase.lower_known) v[135]+=gain*(0.65f+0.35f*phase.lower-v[135]);
+          if(phase.upper_known) v[136]+=gain*(0.65f+0.35f*phase.upper-v[136]);
+        }
+        if(!scan.confirmed_airless && phase.mixed>0.f && s.clouds_weather>0.f &&
+           std::isfinite(s.cloud_lightning) && s.cloud_lightning>0.f)
+          v[143]=phase.mixed*std::min(s.cloud_lightning,1.f)*flash_envelope(f.flicker_s,p.radius);
         v[137] = static_cast<float>(std::clamp(scan.profile.number_factor, 0.1, 15.));
       }
       double const saturation{co2_vapour_pressure(f.scan.kelvin)};

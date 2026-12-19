@@ -1,6 +1,6 @@
 # How EDPlanetary Effects builds a sky
 
-The following equations describe Preview 4 of the mod. Frontier supplies journal and status data and renders the scene. The mod combines those inputs with atmospheric estimates and procedural weather. Local humidity, ground conditions and winds are uncertain.
+The following equations describe Preview 5 of the mod. Frontier supplies journal and status data and renders the scene. The mod combines those inputs with atmospheric estimates and procedural weather. Local humidity, ground conditions and winds are uncertain.
 
 ## From Scan to a vertical profile
 
@@ -19,7 +19,7 @@ The profile in `src/physics_profile.h` integrates dp/dz = −ρg at constant g. 
 
 ## Cloud decks and weather
 
-At one and three scale heights the renderer uses the largest supported value of clamp(xᵢ p/p_sat − 0.5, 0, 1) to adjust cloud coverage. The Antoine fit is log₁₀(p_sat/10⁵ Pa) = A − B/(T+C). The supported ranges are 154.26–195.89 K for solid CO₂, 90.99–189.99 K for methane and 195–371.5 K for ammonia, switching ammonia fits at 239.6 K. Ice follows Murphy and Koop. Unsupported phases contribute no estimate. [CO₂](https://webbook.nist.gov/cgi/cbook.cgi?ID=C124389&Mask=4) · [CH₄](https://webbook.nist.gov/cgi/cbook.cgi?ID=C74828&Mask=4) · [NH₃](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7664417&Mask=4) · [Ice](https://doi.org/10.1256/qj.04.94)
+In legacy mode, at one and three scale heights the renderer uses the largest supported value of clamp(xᵢ p/p_sat − 0.5, 0, 1) to adjust cloud coverage. The Antoine fit is log₁₀(p_sat/10⁵ Pa) = A − B/(T+C). The supported ranges are 154.26–195.89 K for solid CO₂, 90.99–189.99 K for methane and 195–371.5 K for ammonia, switching ammonia fits at 239.6 K. Ice follows Murphy and Koop. Unsupported phases contribute no estimate. [CO₂](https://webbook.nist.gov/cgi/cbook.cgi?ID=C124389&Mask=4) · [CH₄](https://webbook.nist.gov/cgi/cbook.cgi?ID=C74828&Mask=4) · [NH₃](https://webbook.nist.gov/cgi/cbook.cgi?ID=C7664417&Mask=4) · [Ice](https://doi.org/10.1256/qj.04.94)
 
 The characteristic scale L = √(RT/M)/f in metres uses f = 2(2π/P) sin 45° with rotation period P in seconds and class-based T and M. The planet radius divided by L controls the size of weather structures. The evolving fronts, wind, vortices and two cloud decks are procedural. The model omits moisture conservation and numerical weather forecasting. [Rossby radius](https://glossary.ametsoc.org/wiki/external-rossby-radius-of-deformation/) · [Front climatology](https://doi.org/10.1029/2010GL046451) · [Precipitation bands](https://doi.org/10.1175/MWR-D-13-00343.1)
 
@@ -35,8 +35,18 @@ The chosen vertical shape is 1 − 3u² + 2u³ for relative height u between 0 a
 
 For loose grains the threshold friction velocity is √(0.0123(ρₛgd + γ/d)/ρ) in m/s. Grain density ρₛ = 2650 kg/m³ and diameter d = 100 µm are scenario values, γ = 0.0003 kg/s². Above threshold uₜ, the fraction 1 − (uₜ/u*)² scales the visual effect. The default u* = 1.2 m/s is supplied in the INI. Six segments sample extinction over up to 18 km. Grain availability, deposition and rarefied flow remain uncertain. [Shao & Lu, equation 24](https://doi.org/10.1029/2000JD900304)
 
-Water partial pressure is x_water p. Over ice, Preview 4 uses Murphy and Koop for 110 < T < 273.16 K. Over liquid water it uses the Wagner–Pruss saturation equation from 273.16 through 373.15 K. At 310 K saturation is about 6231 Pa. A visual gain rises from 0 at 85% saturation to full strength at saturation, subject to sufficient total pressure and local cloud cover. A 1 mm drop uses a terrestrial animation reference of 4 m/s. Ice uses 0.3√((g/9.80665) × 1.2/ρ) m/s clamped to 0.05–8 m/s. Ammonia and methane snow use class estimates. Evaporation, mixed phases and precipitation rates remain unresolved. [Wagner & Pruss, equation 1](https://srd.nist.gov/jpcrdreprint/1.555926.pdf#page=5) · [Drop velocity](https://journals.ametsoc.org/view/journals/atot/39/3/JTECH-D-21-0049.1.xml) · [Drag](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/)
+Water partial pressure is x_water p. Over ice, the mod uses Murphy and Koop for 110 < T < 273.16 K. Over liquid water it uses the Wagner–Pruss saturation equation from 273.16 through 373.15 K. At 310 K saturation is about 6231 Pa. A visual gain rises from 0 at 85% saturation to full strength at saturation, subject to sufficient total pressure and local cloud cover. A 1 mm drop uses a terrestrial animation reference of 4 m/s. Ice uses 0.3√((g/9.80665) × 1.2/ρ) m/s clamped to 0.05–8 m/s. Ammonia and methane snow use class estimates. Evaporation, mixed phases and precipitation rates remain unresolved. [Wagner & Pruss, equation 1](https://srd.nist.gov/jpcrdreprint/1.555926.pdf#page=5) · [Drop velocity](https://journals.ametsoc.org/view/journals/atot/39/3/JTECH-D-21-0049.1.xml) · [Drag](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/drag-equation/)
 
 ## Aurora and glide
 
 Auroral colours draw on emission wavelengths such as oxygen at 557.7 and 630 nm. Field presence, dipole tilt and activity are illustrative. Glide glow uses recent status fixes to estimate descent speed, a cubic brightness response and an altitude fade over 2500 m. The output controls light. True airspeed, nose geometry and heat transfer are unknown. [NOAA](https://www.spaceweather.gov/phenomena/aurora) · [NIST spectral lines](https://physics.nist.gov/PhysRefData/ASD/lines_form.html) · [Sutton & Graves](https://ntrs.nasa.gov/citations/19720003329)
+
+## Cloud layers and intracloud flashes · Preview 5
+
+At scan time, sample z = b + h d, with lower deck base b and thickness d in metres. The lower samples use h = 0.1, 0.3, 0.5, 0.7, 0.9 and the upper samples use 1.4, 1.6, 1.8. With vertically constant mole fractions take the maximum of clamp(xᵢ p / p_sat − 0.5, 0, 1) across supported H₂O, CO₂, NH₃ and CH₄ curves per level. Scale lower coverage and upper opacity by 0.65 + 0.35 times the respective layer mean. A layer with no supported curve retains its legacy estimate. These weights are visual choices.
+
+Collisions of ice crystals and graupel in supercooled water motivate a proxy for electrification. At least one lower sample must fall between 243.15 and 273.15 K and reach saturation over both ice and supercooled liquid water (Murphy & Koop equations 7 and 10, Pa). The weight fades across 8 K at each edge. Local convection, charge and condensate mass are unknown.
+
+Multiple scattering diffuses light in a cloud. A wind-relative mask and existing cloud opacity localize the glow. One potential pulse per 12 s window, a 0.09 s rise, a 0.45 s decay, colour and temperature thresholds are rendering choices. No charge transport, ground strikes or thunder are simulated.
+
+[Механизм электризации / NWS](https://www.weather.gov/safety/lightning-science-electrification) · [Murphy & Koop, 2005, Eq. 10](https://doi.org/10.1256/qj.04.94) · [GOES-R Data Book, §4](https://www.ospo.noaa.gov/resources/documents/GOES-RSeriesDataBook.pdf#page=58)

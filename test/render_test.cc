@@ -84,6 +84,8 @@ namespace
     float fog_height{120.f};
     bool terrain{};
     float edge_pixel_scale{1.f};
+    float phase_gain{};
+    float lightning{};
     };
 
   auto warm_water_scan(float radius) -> planet_scan_t
@@ -370,6 +372,8 @@ namespace
     settings.valley_fog = s.fog;
     settings.valley_fog_height_m = s.fog_height;
     settings.clouds_weather = s.weather;
+    settings.cloud_phase_gain = s.phase_gain;
+    settings.cloud_lightning = s.lightning;
     settings.clouds_edge_hide_px *= s.edge_pixel_scale;
     settings.clouds_edge_full_px *= s.edge_pixel_scale;
     settings.clouds_edge_band_px *= s.edge_pixel_scale;
@@ -788,6 +792,22 @@ auto main(int argc, char ** argv) -> int
         }
       return 0;
       }
+    if(reference_dir == "flash")
+      {
+      hip.kind=atmosphere_kind_e::water;
+      hip.scan=warm_water_scan(hip.radius);
+      hip.phase_gain=1.f;
+      hip.water_gain=1.f;
+      hip.seconds=static_cast<float>(flash_peak(0.,hip.radius));
+      for(float gain : {0.f, 1.f, 1.f, 0.f})
+        {
+        hip.lightning=gain;
+        auto const timing=bench(g,hip,bench_w,bench_h,60);
+        std::printf("Lightning %ux%u gain %.1f median %.3f ms\n",bench_w,bench_h,gain,timing.median_ms);
+        if(!(timing.median_ms>0.)) return 1;
+        }
+      return 0;
+      }
     if(reference_dir == "rain")
       {
       hip.kind=atmosphere_kind_e::water;
@@ -1030,6 +1050,66 @@ auto main(int argc, char ** argv) -> int
     wet.kind=atmosphere_kind_e::water;
     wet.weather=0.f;
     wet.scan=warm_water_scan(wet.radius);
+    // Keep historical reference scenes at legacy settings. Compare the new
+    // profile and flash to separate controls at precisely the same instant.
+    auto cell=wet;
+    cell.weather=1.f;
+    cell.seconds=static_cast<float>(flash_peak(0.,cell.radius));
+    cell.sun={0.45f,0.f,0.893f};
+    cell.aurora=false;
+    cell.phase_gain=1.f;
+    cell.name="flash_off";
+    auto const quiet=draw(g,cell);
+    picture(cell,quiet);
+    cell.lightning=1.f;
+    cell.name="flash_on";
+    auto const bright=draw(g,cell);
+    picture(cell,bright);
+    double peak{},alpha{};
+    std::size_t changed{};
+    for(std::size_t i=0;i<bright.size();i+=4) {
+      double const delta=bright[i+2]-quiet[i+2];
+      if(delta>.001) ++changed;
+      peak=std::max(peak,delta);
+      alpha=std::max(alpha,std::abs(double(bright[i+3]-quiet[i+3])));
+    }
+    std::printf("Flash peak %.5f, affected %zu of %zu, alpha delta %.8f\n",peak,changed,bright.size()/4,alpha);
+    check(measure(bright).finite && peak>.02 && peak<.68 && changed>20 && changed<bright.size()/8 && alpha<1e-6,
+          "lightning: bounded local emission without changing opacity");
+    auto no_flash=[&](scene_t c) {
+      auto const sample=draw(g,c);
+      c.lightning=0.f;
+      return mean_difference(sample,draw(g,c))==0.;
+    };
+    auto absent=cell;
+    absent.scan={};
+    check(no_flash(absent),"lightning: no Scan");
+    absent=cell;
+    absent.scan.radius+=20.;
+    check(no_flash(absent),"lightning: wrong planet");
+    absent=cell;
+    absent.weather=0.f;
+    check(no_flash(absent),"lightning: weather disabled");
+    absent=cell;
+    absent.seconds+=1.f;
+    check(no_flash(absent),"lightning: no persistent glow");
+    auto clear_night=cell;
+    clear_night.sun={-1.f,0.f,0.f};
+    check(no_flash(clear_night),"lightning: clear night without dense lower cloud stays dark");
+    plane(5.f);
+    check(no_flash(cell),"lightning: foreground occlusion");
+    plane(0.f);
+    cell.lightning=0.f;
+    cell.sun=wet.sun;
+    cell.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","Radius":1079012.625,"SurfaceTemperature":280,"SurfaceGravity":1.25,"SurfacePressure":2000,"AtmosphereComposition":[{"Name":"Water","Percent":10},{"Name":"Nitrogen","Percent":90}]})","Test b",wet.radius);
+    cell.name="phase_on";
+    auto const layered=draw(g,cell);
+    picture(cell,layered);
+    cell.phase_gain=0.f;
+    cell.name="phase_off";
+    auto const legacy=draw(g,cell);
+    picture(cell,legacy);
+    check(measure(layered).finite && mean_difference(layered,legacy)>1.e-6,"phase: use the rendered layers");
     wet.name="water_rain_off";
     auto const before_rain=draw(g,wet);
     picture(wet,before_rain);

@@ -1,5 +1,9 @@
 # Changelog
 
+## EDPlanetary Effects · Preview 5
+
+Condensation now follows the rendered cloud layers. Moist, mixed-phase decks can produce local intracloud flashes. Thin upper clouds skip noise samples that cannot contribute to opacity. The offline gallery adds two comparisons. Set `cloud_lightning = 0` to disable flashes.
+
 ## EDPlanetary Effects · Preview 4
 
 The project continues EDAtmosphere under a new name. The Windows build adds terrain-aware valley fog, wind-driven density variation and directional illumination. Water saturation now uses the Wagner–Pruss curve for liquid water up to 373.15 K.

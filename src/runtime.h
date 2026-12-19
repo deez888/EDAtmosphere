@@ -246,6 +246,8 @@ namespace edworld
     float valley_fog_height_m{120.f};
     float dust_friction_ms{};  // scenario friction velocity, m/s. Zero disables dust.
     float water_precipitation_gain{};
+    float cloud_phase_gain{1.f};
+    float cloud_lightning{1.f};
     ///\brief strength of the additional approximate atmospheric scattering (0 disables it)
     float atmosphere_scatter{0.35f};
     float upper_clouds{1.f};

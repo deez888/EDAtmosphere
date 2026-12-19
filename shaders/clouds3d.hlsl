@@ -123,7 +123,7 @@ cbuffer clouds : register(b4)
   float valley_fog;
   float valley_fog_height_m;
   float fog_moisture;
-  float fog_padding;
+  float intracloud_flash;
   };
 
 Texture2D<float> scene_depth : register(t0);
@@ -686,6 +686,19 @@ float4 clouds_along(ps_in input, float3 ray, float3 centre, float limit)
   float phase = (1.f - g * g) / pow(max(1.f + g * g - 2.f * g * mu, 0.1f), 1.5f);
   float silver = lerp(1.f, clamp(phase, 0.75f, 2.f), 0.5f * saturate(atmosphere_scatter));
   float3 colour = light * star * tint * cloud_light * frame_rows[90].y * gain * silver;
+  // Scattered light within dense clouds. Use existing wind-warped coordinates
+  // and integrated opacity. No extra ray steps, depth reads or render targets.
+  [branch] if(intracloud_flash > 0.f && kind > 0.f && clear < 0.88f)
+    {
+    float cell_id = fmod(floor(cloud_wind_seconds / 12.f), 4096.f);
+    float3 cell = middle_dir * 58.f + seed + warp * 1.8f + cell_id * float3(1.7f, 2.3f, 3.1f);
+    // Fade while embedded in the layer, where all rays can share the anchor.
+    float local_fade = smoothstep(0.f, 0.15f * (top-bottom), abs(anchor));
+    float mask = smoothstep(0.52f, 0.86f, noise(cell));
+    float dense = smoothstep(0.12f, 0.80f, 1.f - clear);
+    float pulse = intracloud_flash * local_fade * kind * dense * mask * (0.50f + 0.50f * mask);
+    colour += float3(0.36f, 0.46f, 0.66f) * pulse;
+    }
   float weight = game_fade * saturate(layer_opacity * (1.f + 0.28f * near_weight)) * shown;
   return float4(colour * weight, (1.f - clear) * weight);
   }
@@ -1219,9 +1232,15 @@ float4 high_clouds_along(ps_in input, float3 ray, float3 centre, float limit)
     float3 dir = normalize(object_rows[9].xyz * pos.x + object_rows[10].xyz * pos.y + object_rows[11].xyz * pos.z);
     dir = blown(dir, cloud_wind_seconds * cloud_wind_high / planet);
     float broad = noise(dir * 12.f + seed + 17.f);
+    // No contribution below the broad mask. Avoid three noise octaves.
+    [branch] if(broad <= 0.24f || h <= 0.f || h >= 1.f) continue;
     float3 stretched = dir * float3(43.f, 104.f, 43.f);
     stretched.y += broad * 3.2f + h * 0.38f;
-    float fibers = fbm(stretched + seed, 3);
+    float3 strand = stretched + seed;
+    float fibers = fbm_head(strand);
+    // Last octave contributes at most 1/8.
+    [branch] if(fibers + 0.125f <= 0.37f) continue;
+    fibers += 0.125f * noise(strand);
     float density = smoothstep(0.37f, 0.67f, fibers) * smoothstep(0.24f, 0.68f, broad);
     density *= smoothstep(0.f, 0.24f, h) * (1.f - smoothstep(0.62f, 1.f, h));
     float taken = 1.f - exp(-density * step_length / (top - bottom) * 0.30f);
