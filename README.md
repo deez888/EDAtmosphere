@@ -13,10 +13,10 @@ Two cloud layers, aerial perspective and glide glow for existing atmospheric wor
 | Шаг | Русский | English |
 |---|---|---|
 | 01 | Закройте игру. Распакуйте ZIP. | Close the game and extract the ZIP. |
-| 02 | Найдите `EliteDangerous64.exe` в папке Odyssey. | Locate `EliteDangerous64.exe` inside the Odyssey folder. |
+| 02 | Найдите `EliteDangerous64.exe` в папке игры. | Locate `EliteDangerous64.exe` inside the game folder. |
 | 03 | Сохраните копии старых файлов. Проверьте совместимость других DLL. | Back up existing files. Check other DLLs for compatibility. |
 | 04 | Скопируйте `d3d11.dll` и `edworld.ini` рядом с EXE. | Copy `d3d11.dll` and `edworld.ini` next to the EXE. |
-| 05 | Запустите Odyssey. Посмотрите на HIP 35985 6 b. | Launch Odyssey. Try HIP 35985 6 b. |
+| 05 | Запустите игру. И изучайте вселенную с новыми эмоциями. | Launch the game. And explore the universe with new emotions. |
 
 [![Поддержать / Donate](media/support/button.svg)](SUPPORT.md)
 
