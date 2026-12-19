@@ -248,6 +248,7 @@ namespace edworld
     float water_precipitation_gain{};
     float cloud_phase_gain{1.f};
     float cloud_lightning{1.f};
+    float weather_audio{0.65f};
     ///\brief strength of the additional approximate atmospheric scattering (0 disables it)
     float atmosphere_scatter{0.35f};
     float upper_clouds{1.f};

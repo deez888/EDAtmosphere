@@ -1,4 +1,12 @@
-# Preview 6 · Проверка файлов / Verify files
+# Preview 7 · Проверка файлов / Verify files
+
+Возьмите ZIP и файл .sha256 из [Preview 7](https://github.com/deez888/EDAtmosphere/releases/tag/preview-7) и сравните контрольную сумму ZIP. Download both files from Preview 7 and compare the checksum before installing.
+
+```powershell
+Get-FileHash .\EDAtmosphere-Preview-7-Windows.zip -Algorithm SHA256
+```
+
+## Preview 6 · Архив / Previous version
 
 Скачайте ZIP и его .sha256 из [Preview 6](https://github.com/deez888/EDAtmosphere/releases/tag/preview-6) и сравните контрольную сумму ZIP. Download both files from Preview 6 and compare the checksum before installing.
 

@@ -152,6 +152,7 @@ namespace edworld
       {"dust_friction_ms", &settings_t::dust_friction_ms, g::clouds, r::live, "0..5", "Assumed friction velocity in m/s, 0 disables dust", "Assumed friction velocity in m/s, 0 disables dust"},
       {"cloud_phase_gain", &settings_t::cloud_phase_gain, g::clouds, r::live, "0..1", "Condensation at rendered heights, 0 uses legacy profile", "Condensation at rendered heights, 0 uses legacy profile"},
       {"cloud_lightning", &settings_t::cloud_lightning, g::clouds, r::live, "0..1", "Mixed-phase cloud flashes, 0 disables flashes", "Mixed-phase cloud flashes, 0 disables flashes"},
+      {"weather_audio", &settings_t::weather_audio, g::clouds, r::live, "0..1", "Weather sound volume, 0 mutes it"},
       {"water_precipitation_gain", &settings_t::water_precipitation_gain, g::clouds, r::live, "0..1", "Scan-based local water precipitation, 0 disables it", "Scan-based local water precipitation, 0 disables it"},
       {"haze_strength", &settings_t::haze_strength, g::clouds, r::live, "0..2", "distant atmospheric haze: 0 = off, 1 = default", "distant atmospheric haze: 0 = off, 1 = default"},
       {"entry_glow", &settings_t::entry_glow, g::clouds, r::live, "0..1", "visual glow during planetary glide: 0 = off, 1 = full", "visual glow during planetary glide: 0 = off, 1 = full"},

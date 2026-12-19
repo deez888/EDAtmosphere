@@ -1,16 +1,16 @@
 # EDAtmosphere
 
-**[Скачать Preview 6 для Windows x64](https://github.com/deez888/EDAtmosphere/releases/download/preview-6/EDAtmosphere-Preview-6-Windows.zip)** · [Установка](docs/INSTALL-RU.md) · [Проверить файлы](docs/VERIFY.md) · [English](README-EN.md) · [Научная модель](docs/SCIENCE-RU.md) · [Смотреть EDAtmosphere на YouTube](https://www.youtube.com/watch?v=OBNBOa6ZMzE)
+**[Скачать Preview 7 для Windows x64](https://github.com/deez888/EDAtmosphere/releases/download/preview-7/EDAtmosphere-Preview-7-Windows.zip)** · [Установка](docs/INSTALL-RU.md) · [Проверить файлы](docs/VERIFY.md) · [English](README-EN.md) · [Научная модель](docs/SCIENCE-RU.md) · [Смотреть EDAtmosphere на YouTube](https://www.youtube.com/watch?v=OBNBOa6ZMzE)
 
 ![Туман между горными грядами с высоты 598 м в Elite Dangerous Odyssey](media/screenshots/cockpit.png)
 
 На высоте 598 м хорошо видно, как светлая дымка заполняет низины, а вершины выступают над ней. **EDAtmosphere** добавляет погоду на существующих планетах Elite Dangerous Odyssey.
 
-**В Preview 6** дождь виден с земли как движущиеся струи и завеса вдали. Облачность зависит от условий на высоте каждого слоя. В плотных водяных облаках при подходящей температуре возможны короткие вспышки. Отключить их можно в edworld.ini через `cloud_lightning = 0`.
+**В Preview 7** дождь и ледяные частицы видны у поверхности пешком, из корабля, истребителя и ТРП. Ветер, дождь и лёд звучат по-разному. В кабинах наружный шум приглушён и слышны отдельные удары по обшивке. Облачность зависит от условий на высоте каждого слоя. В плотных водяных облаках при подходящей температуре возможны короткие вспышки. Отключить их можно в edworld.ini через `cloud_lightning = 0`.
 
 [Сравнение в тестовой сцене](docs/preview/flash_on.png) · [Тот же кадр без вспышки](docs/preview/flash_off.png)
 
-[Ливень в тестовой сцене](docs/preview/walk_rain.png) · [Тот же кадр без дождя](docs/preview/walk_dry.png)
+[Ливень в тестовой сцене](docs/preview/walk_rain.png) · [Тот же кадр без дождя](docs/preview/walk_dry.png) · [Ледяные частицы пешком](docs/preview/walk_ice.png)
 
 ## С поверхности
 
@@ -29,7 +29,7 @@
 
 ## Установка
 
-1. Закройте игру и распакуйте [архив релиза](https://github.com/deez888/EDAtmosphere/releases/tag/preview-6).
+1. Закройте игру и распакуйте [архив релиза](https://github.com/deez888/EDAtmosphere/releases/tag/preview-7).
 2. Найдите папку Odyssey с `EliteDangerous64.exe`. Сохраните копии прежних `d3d11.dll` и `edworld.ini`.
 3. Скопируйте эти два файла из архива рядом с EXE и запустите игру. Если у вас уже есть другой графический загрузчик, сначала проверьте [совместимость и порядок обновления](docs/INSTALL-RU.md).
 

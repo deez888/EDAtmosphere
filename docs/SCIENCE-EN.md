@@ -1,6 +1,6 @@
 # How EDAtmosphere builds a sky
 
-The following equations describe Preview 6 of the mod. Frontier supplies journal and status data and renders the scene. The mod combines those inputs with atmospheric estimates and procedural weather. Local humidity, ground conditions and winds are uncertain.
+The following equations describe Preview 7 of the mod. Frontier supplies journal and status data and renders the scene. The mod combines those inputs with atmospheric estimates and procedural weather. Local humidity, ground conditions and winds are uncertain.
 
 ## From Scan to a vertical profile
 
@@ -58,3 +58,11 @@ The renderer samples seven distances from 0.92 to 19 m. Streak length uses the t
 A distant veil has opacity 0.42 × (1 − exp(−0.0016 × I × d)), with dimensionless intensity I and view distance d capped at 1500 m. The extinction scale of 0.0016 m⁻¹ and sample distances are visual choices. There is no conversion to a rainfall rate.
 
 [Garg & Nayar, Photorealistic Rendering of Rain Streaks](https://cave.cs.columbia.edu/Statics/publications/pdfs/Garg_TOG06.pdf)
+
+## Weather audio · Preview 7
+
+Rain combines broadband noise and random short impacts. Ice uses sparser, shorter impulses. Low-pass noise with slowly varying amplitude represents wind. Density, approximate drift and altitude inform the mix. Audio uses estimated cloud coverage for the layer.
+
+Ships, fighters and SRVs filter exterior noise and add a separate damped resonance for hits on the cabin. The coefficients are rendering choices. Hull materials and surface acoustics are unknown. The rendering thread submits levels, and the state thread produces and queues mono audio at 24 kHz.
+
+[Rain impact acoustics](https://doi.org/10.1016/j.expthermflusci.2020.110138) · [Wind noise spectra](https://pubs.aip.org/asa/jel/article/1/6/063602/219610/Automatic-classification-and-reduction-of-wind)

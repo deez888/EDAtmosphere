@@ -407,7 +407,7 @@ namespace
       now.snow[0] = water.occupancy;
       now.snow[2] = water.fall_ms;
       now.snow[3] = snow_wrapped(s.seconds * water.fall_ms);
-      now.snow[9] = snow_parts_all + (water.rain ? rain_particle_bit : 0.f) + (s.on_foot ? 4.f : 0.f);
+      now.snow[9] = snow_parts_all + (water.rain ? rain_particle_bit : water_ice_particle_bit) + (s.on_foot ? 4.f : 0.f);
       if(s.on_foot) {
         now.snow[4]=snow_wrapped((s.seconds-1000.)*(s.walk_speed+0.7));
         now.snow[6]=s.walk_speed;
@@ -1165,7 +1165,7 @@ auto main(int argc, char ** argv) -> int
     walk.scan={};
     check(rain_delta(walk)==0.,"rain: no water data, no streaks");
     wet.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","Radius":1079012.625,"SurfaceTemperature":250,"SurfaceGravity":1.25,"SurfacePressure":160,"AtmosphereComposition":[{"Name":"Water","Percent":50},{"Name":"Nitrogen","Percent":50}]})","Test b",wet.radius);
-    wet.name="water_ice_on";
+    wet.name="water_ice_visible";
     auto const ice=draw(g,wet);
     picture(wet,ice);
     wet.water_gain=0.f;
@@ -1174,6 +1174,17 @@ auto main(int argc, char ** argv) -> int
     picture(wet,before_ice);
     check(measure(ice).finite && mean_difference(ice,before_ice)>0.0001,"water: cold moist scene renders ice crystals");
     wet.water_gain=1.f;
+    auto walking_ice=wet;
+    walking_ice.on_foot=true;
+    walking_ice.walk_speed=1.6f;
+    walking_ice.name="walk_ice";
+    g.ctx->UpdateSubresource(depth,0,nullptr,street.data(),width*sizeof(float),0);
+    auto const snow_walk=draw(g,walking_ice);
+    picture(walking_ice,landscape(snow_walk,street,walking_ice.sun));
+    walking_ice.water_gain=0.f;
+    check(measure(snow_walk).finite && mean_difference(snow_walk,draw(g,walking_ice))>.001,
+          "water ice: visible outdoors at walking height");
+    plane(0.f);
     wet.sun={-1.f,0.f,0.f};
     auto const dark_ice=draw(g,wet);
     wet.water_gain=0.f;

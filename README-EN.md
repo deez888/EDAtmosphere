@@ -1,12 +1,12 @@
 # EDAtmosphere
 
-**[Download Preview 6 for Windows x64](https://github.com/deez888/EDAtmosphere/releases/download/preview-6/EDAtmosphere-Preview-6-Windows.zip)** · [Verify download](docs/VERIFY.md) · [In-game comparisons](README.md) · [Science](docs/SCIENCE-EN.md) · [Русский](README.md) · [Watch EDAtmosphere on YouTube](https://www.youtube.com/watch?v=OBNBOa6ZMzE)
+**[Download Preview 7 for Windows x64](https://github.com/deez888/EDAtmosphere/releases/download/preview-7/EDAtmosphere-Preview-7-Windows.zip)** · [Verify download](docs/VERIFY.md) · [In-game comparisons](README.md) · [Science](docs/SCIENCE-EN.md) · [Русский](README.md) · [Watch EDAtmosphere on YouTube](https://www.youtube.com/watch?v=OBNBOa6ZMzE)
 
 ![Valley fog from 598 metres above the surface](media/screenshots/cockpit.png)
 
 EDAtmosphere brings layered clouds, weather fronts, dust and precipitation to existing atmospheric worlds in Elite Dangerous Odyssey. The mod builds on [Artur Bać’s edworld](https://github.com/arturbac/edworld).
 
-Preview 6 adds visible rain streaks and a distant veil for outdoor explorers. It samples condensation at each cloud layer. Dense water clouds can briefly light up from within. [Flash](docs/preview/flash_on.png) · [Same test scene without the flash](docs/preview/flash_off.png)
+Preview 7 adds separate sounds for rain, ice and wind. On foot you hear the open air. Ships, fighters and SRVs filter outside sound and add precipitation impacts. Nearby streaks and a distant veil remain visible from these viewpoints. It samples condensation at each cloud layer. Dense water clouds can briefly light up from within. [Flash](docs/preview/flash_on.png) · [Same test scene without the flash](docs/preview/flash_off.png)
 
 ## Install or update
 
@@ -21,6 +21,7 @@ Preview 6 adds visible rain streaks and a distant veil for outdoor explorers. It
 |---|---:|---|
 | `valley_fog` | 1.0 | Strength from 0 to 2 |
 | `valley_fog_height_m` | 120 | Maximum layer depth from 20 to 400 m |
+| `weather_audio` | 0.65 | Weather sound volume. Set to 0 to mute |
 | `cloud_lightning` | 1.0 | Local flashes inside dense water clouds. Set to 0 to disable flashes |
 | `cloud_phase_gain` | 1.0 | Height-dependent condensation. Set to 0 for the earlier profile |
 | `cloud_fronts` | 1.0 | Front contribution from 0 to 1 |

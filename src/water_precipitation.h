@@ -5,6 +5,7 @@
 
 namespace edworld {
 inline constexpr float rain_particle_bit{8.f};
+inline constexpr float water_ice_particle_bit{16.f};
 
 struct water_precipitation_t {
   float occupancy{};

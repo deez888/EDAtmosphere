@@ -1003,7 +1003,8 @@ namespace
           "snow: falls 0.3 m/s in the Earth's air, 2.6 m/s in ammonia's at 0.13 g, 0.23 m/s in methane's at 0.06 g");
     check(snow_where(0u, 33041u, true, false) and not snow_where(0u, 33041u & ~(1u << 15), true, false)
             and snow_where(1ull << 24, 0u, false, true) and snow_where((1ull << 24) | (1ull << 1), 0u, false, true)
-            and snow_where(1ull << 26, 0u, false, true) and not snow_where((1ull << 24) | (1ull << 4), 0u, false, true)
+            and snow_where(1ull << 26, 0u, false, true) and snow_where(1ull << 25, 0u, false, true)
+            and not snow_where((1ull << 24) | (1ull << 4), 0u, false, true)
             and not snow_where((1ull << 24) | 1ull, 0u, false, true) and not snow_where(1ull << 24, 0u, false, false),
           "snow: on foot outdoors, or in a ship or an SRV with an altitude, not in supercruise nor docked");
     snow_gravity_t g{};

@@ -1,5 +1,9 @@
 # Changelog
 
+## EDAtmosphere · Preview 7
+
+Adds synthesized rain, ice and wind audio. Ships, fighters and SRVs have their own filtered exterior mix and cabin impacts. Water ice stays visible under lighter cloud cover. Weather sound volume defaults to 0.65.
+
 ## EDAtmosphere · Preview 6
 
 Water rain is drawn in seven bands of distance from the camera, with streaks and depth-dependent visibility. Added an outdoor walking comparison. The project is now consistently named EDAtmosphere.

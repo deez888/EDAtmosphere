@@ -29,6 +29,7 @@
 #include "runtime.h"
 #include "snow.h"
 #include "water_precipitation.h"
+#include "weather_audio.h"
 #include "shader_catalog.h"
 
 #include <edplugin_common/dxgi/device_removed.h>
@@ -1412,8 +1413,8 @@ namespace edworld
       v[11] = static_cast<float>(drift[1]);
       if(foot_fix)
         v[9] += 4.f;  // on foot: the shader drops its 5 km limit over the mean radius (C21)
-      if(use_water and water.rain)
-        v[9] += rain_particle_bit;
+      if(use_water)
+        v[9] += water.rain ? rain_particle_bit : water_ice_particle_bit;
       }
 
     ///\brief the day read off the turn of the planet of this radius, 0 = not known
@@ -5501,6 +5502,24 @@ namespace edworld
       atmo_snow_values(live, fix, planet.radius, now.snow.data());
       std::array<float, clouds_value_count> values{};
       atmo_report_changes(live, planet, clouds_values(start_fields(), live, planet, now, values));
+      if(live.weather_audio>0.f && values[34]>0.f && fix.scan.matches(planet.radius) &&
+         snow_where(fix.flags,fix.flags2,fix.has_ground || (snow_outdoors(fix.flags2) && fix.has_position),fix.has_position))
+        {
+        float const gain=std::min(live.weather_audio,1.f);
+        float const altitude=snow_outdoors(fix.flags2) ? 0.f : static_cast<float>(std::max(fix.altitude,0.));
+        float const near_ground=1.f-std::clamp((altitude-350.f)/1650.f,0.f,1.f);
+        float const cover=std::clamp((values[37]-.14f)/.42f,0.f,1.f);
+        float const particles=std::clamp(now.snow[0]/snow_most,0.f,1.f)*cover*near_ground*gain;
+        float const air=std::clamp(std::sqrt(values[134]),0.f,1.f);
+        float const wind=near_ground*gain*air*std::clamp(0.28f+0.18f*float(std::hypot(now.snow[10],now.snow[11])),0.f,1.f);
+        bool const rain=now.snow[9]>=rain_particle_bit && now.snow[9]<water_ice_particle_bit;
+        auto listener=weather_listener_t::ship;
+        if(snow_outdoors(fix.flags2)) listener=weather_listener_t::outside;
+        else if(fix.flags & (1ull<<26)) listener=weather_listener_t::srv;
+        else if(fix.flags & (1ull<<25)) listener=weather_listener_t::fighter;
+        submit_weather_audio({rain ? particles : 0.f,rain ? 0.f : particles,wind,listener});
+        }
+      else submit_weather_audio({});
       std::copy(values.begin(), values.end(), clouds.volume_values);
       ctx->UpdateSubresource(clouds.volume_params, 0, nullptr, clouds.volume_values, 0, 0);
       if(half)

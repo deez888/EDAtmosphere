@@ -121,12 +121,12 @@ add_library(edworld_thunks OBJECT "${d3d11_PROXY_ASM}")
 target_compile_options(edworld_thunks PRIVATE /nologo)
 
 set(edworld_sources src/proxy.cc src/hooks.cc src/settings_log.cc src/game_state.cc src/panel_patch.cc
-                    src/shader_catalog.cc src/diagnostics.cc)
+                    src/shader_catalog.cc src/diagnostics.cc src/weather_audio.cc)
 
 foreach(variant edworld edworld_eht)
   add_library(${variant} SHARED ${edworld_sources} "${d3d11_PROXY_DEF}")
   target_link_libraries(${variant} PRIVATE edworld_imgui edworld_thunks edplugin_common::edplugin_common simple_enum::simple_enum
-                        kernel32 user32 advapi32 dxgi dxguid winhttp shell32 ole32 version)
+                        kernel32 user32 advapi32 dxgi dxguid winhttp shell32 ole32 version winmm)
   target_compile_definitions(${variant} PRIVATE $<$<STREQUAL:${variant},edworld_eht>:EDWORLD_EHT>)
   edplugin_common_warnings(${variant})
   target_link_options(${variant} PRIVATE LINKER:/DEBUG:FULL $<$<NOT:$<CONFIG:Debug>>:LINKER:/OPT:REF,/OPT:ICF>)

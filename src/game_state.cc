@@ -2,6 +2,7 @@
 // or EDSM says whose system it is. Only the destination's id goes out (api-system-v1/factions?systemId64=), once per
 // new destination.
 #include "game_state.h"
+#include "weather_audio.h"
 
 #include "compass_math.h"
 #include "edworld_share.h"
@@ -709,6 +710,7 @@ namespace edworld
             log_line("edsm: no thread for the request (error {})", GetLastError());
             }
           }
+        service_weather_audio();
         Sleep(100);
         }
       }

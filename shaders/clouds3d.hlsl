@@ -1085,10 +1085,11 @@ float4 rain_along(float3 dir, float3 light, float toward, float column, float wa
 
 float4 snow_along(ps_in input, float3 ray, float3 centre, float limit)
   {
-  // snow_parts: particles 1, haze 2, on foot 4, liquid water 8.
+  // snow_parts: particles 1, haze 2, on foot 4, rain 8, water ice 16.
   float parts = fmod(snow_parts, 4.f);
   bool on_foot = fmod(snow_parts, 8.f) >= 3.5f;
-  bool rain = snow_parts >= 8.f;
+  bool rain = fmod(snow_parts,16.f) >= 8.f;
+  bool water_ice = snow_parts >= 16.f;
   if(snow_under <= 0.f && snow_clear <= 0.f || parts < 0.5f)
     return 0.f;
   bool with_crystals = fmod(parts, 2.f) > 0.5f;
@@ -1124,7 +1125,7 @@ float4 snow_along(ps_in input, float3 ray, float3 centre, float limit)
     over = blown(over, wind_angle * (cloud_wind_low + cloud_wind_high) * 0.5f);
     cover = saturate(cover + cloud_weather * weather_at(up, over, seed, sun_model) * kind / 0.3f);
     }
-  float many = snow_under * (rain ? smoothstep(0.14f,0.56f,cover) : smoothstep(0.35f, 0.75f, cover)) + snow_clear;
+  float many = snow_under * ((rain || water_ice) ? smoothstep(0.14f,0.56f,cover) : smoothstep(0.35f, 0.75f, cover)) + snow_clear;
   if(many <= 0.f)
     return 0.f;
   // the star's light on them, none once it is under the horizon; in the colour of the kind's clouds
@@ -1208,7 +1209,7 @@ float4 snow_along(ps_in input, float3 ray, float3 centre, float limit)
     float along = dot(crystal - shift, dir);
     if(along < snow_near || along > way)
       continue;
-    float own = 0.001f + 0.002f * hash(cell + 11.f);
+    float own = (water_ice ? 0.00135f : 0.001f) + 0.002f * hash(cell + 11.f);
     float pixel = pixel_angle * along;
     float size = max(own, pixel * 0.5f);
     float3 off = shift + dir * along - crystal;
