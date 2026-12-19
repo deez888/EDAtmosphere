@@ -29,4 +29,10 @@ Two cloud layers, aerial perspective and glide glow for existing atmospheric wor
 
 [Галерея / Gallery](media/screenshots) · [Тестовые кадры / Shader tests](media/validation) · [Сборка / Development](DEVELOPMENT.md) · [Исходный README / Upstream](README-edworld.md)
 
+## Контрибьюторы / Contributors
+
+- **[Artur Bać](https://github.com/arturbac)** — автор [edworld](https://github.com/arturbac/edworld), основы проекта / author of edworld, the project's foundation.
+- **OpenAI** — помощь в разработке и подготовке релиза / development and release assistance.
+- **Claude (Anthropic)** — помощь в разработке и подготовке релиза / development and release assistance.
+
 Based on [edworld by Artur Bać](https://github.com/arturbac/edworld). [MIT](LICENSE) · [Third-party notices](NOTICE) · [Licenses](media/licenses). Elite Dangerous is a trademark of Frontier Developments. Unofficial fan project. Gameplay and game artwork remain subject to their respective rights. Review the [Frontier EULA](https://store.steampowered.com/eula/359320_eula_0) before installing.

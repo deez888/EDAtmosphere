@@ -17,3 +17,9 @@ Edit the INI while the game is closed. Decimal points matter. Defaults are atmos
 Mauve Adder indicates a matchmaking problem. Compare with the same flight without the mod. [Frontier support](https://customersupport.frontier.co.uk/hc/en-us/articles/25580424171676-Launch-crashing-or-performance-issues-with-Elite-Dangerous-on-PC). Keep raw network logs private.
 
 To remove, exit the game, remove only the two installed files and restore the originals. Game updates, graphics loaders and VR may affect compatibility. This unofficial project is not endorsed by Frontier. Review the [EULA](https://store.steampowered.com/eula/359320_eula_0). The game, imagery and trademarks belong to their respective owners. See LICENSE, NOTICE and licenses for credits.
+
+## Contributors
+
+- **[Artur Bać](https://github.com/arturbac)** — author of [edworld](https://github.com/arturbac/edworld), the project's foundation.
+- **OpenAI** — development and release assistance.
+- **Claude (Anthropic)** — development and release assistance.

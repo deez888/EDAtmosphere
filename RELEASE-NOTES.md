@@ -32,10 +32,16 @@
 - Условия использования игры: https://store.steampowered.com/eula/359320_eula_0
 - Авторство и лицензии: `LICENSE`, `NOTICE`, `licenses/`.
 
+## Контрибьюторы
+
+- **Artur Bać** — автор [edworld](https://github.com/arturbac/edworld), основы проекта.
+- **OpenAI** — помощь в разработке и подготовке релиза.
+- **Claude (Anthropic)** — помощь в разработке и подготовке релиза.
+
 ## SHA-256
 
 ```text
-2932e03c6bb3b9f8bd74ccfcef9ac034efcd063cae75b3fb0b4a4c861fd15fc9  EDAtmosphere-FINAL-Windows.zip
+de6785a4365808c7cb453d49278c49b154807bff39cc682e3e6169ca94dd992e  EDAtmosphere-FINAL-Windows.zip
 621c20afeccc4a03fd9c530dd100738c317427ad8b6591cce98eda71e64cb56d  d3d11.dll
 6afd9925b2d6a68ecdb0afe22f5a458552bc552e15238a41df5812fe63db29d0  edworld.ini
 ```
