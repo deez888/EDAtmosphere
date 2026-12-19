@@ -1,0 +1,58 @@
+edworld
+Copyright (c) 2026 Artur Bać
+
+edworld contains or builds on the following third-party work.
+
+EDVR unofficial patch — https://github.com/characterecho-sean/edvr-unofficial-patch
+  MIT License, Copyright (c) 2026 characterecho-sean. Full text: at the end of this file.
+  - src/proxy.cc: the proxy chaining discipline of EDVR's src/d3d11/d3d11_proxy.cpp (system copy loaded in
+    DllMain, next proxy on the first export call, depth guard for a next proxy that asks for d3d11.dll by name).
+  - src/hooks.cc: lessons from EDVR and its Proton issue 65 (per-draw work kept to a pointer compare, GPU copies
+    into staging read back with DO_NOT_WAIT instead of CPU reads of mapped dynamic buffers).
+  - src/panel_math.h: the shader hash EDVR names shaders by (FNV-1a 64 over the bytecode) and EDVR's decode of
+    the cockpit panels' instance record (fss_panel_rect.cpp, fss_panel_vs.h); what EDVR measured about the
+    panel shaders' constant buffers.
+
+Dear ImGui v1.91.9b — https://github.com/ocornut/imgui
+  MIT License, Copyright (c) 2014-2025 Omar Cornut. Full text: third_party/imgui/LICENSE.txt
+  - third_party/imgui: the files edworld compiles; one change in backends/imgui_impl_dx11.cpp, described in
+    third_party/imgui/README.md. shaders/imgui.hlsl is that backend's shader source.
+
+EDAssets — https://github.com/Venefilyn/EDAssets
+  MIT License, Copyright (c) 2015 Eric "SpyTec" Gustavsson. Full text: assets/EDAssets-LICENSE.txt
+  - assets/*.svg, and src/emblems.h generated from them by tools/gen_emblems.py: the superpower emblems.
+    The artwork is Frontier Developments'.
+
+Noto Sans Mono — https://github.com/notofonts/latin-greek-cyrillic
+  SIL Open Font License 1.1, Copyright 2022 The Noto Project Authors. Full text: third_party/fonts/OFL.txt
+  - third_party/fonts/NotoSansMono-Regular.ttf, unchanged; embedded by tools/gen_font.py as build/gen/list_font.h:
+    the factions list's font.
+
+Elite Dangerous is a trademark of Frontier Developments plc. edworld is not affiliated with or endorsed by
+Frontier Developments.
+
+---
+
+EDVR unofficial patch licence:
+
+MIT License
+
+Copyright (c) 2026 characterecho-sean
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
