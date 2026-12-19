@@ -1,5 +1,9 @@
 # Changelog
 
+## EDAtmosphere · Preview 6
+
+Water rain is drawn in seven bands of distance from the camera, with streaks and depth-dependent visibility. Added an outdoor walking comparison. The project is now consistently named EDAtmosphere.
+
 ## EDAtmosphere · Preview 5
 
 Condensation now follows the rendered cloud layers. Moist, mixed-phase decks can produce local intracloud flashes. Thin upper clouds skip noise samples that cannot contribute to opacity. The offline gallery adds two comparisons. Set `cloud_lightning = 0` to disable flashes.

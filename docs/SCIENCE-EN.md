@@ -1,6 +1,6 @@
 # How EDAtmosphere builds a sky
 
-The following equations describe Preview 5 of the mod. Frontier supplies journal and status data and renders the scene. The mod combines those inputs with atmospheric estimates and procedural weather. Local humidity, ground conditions and winds are uncertain.
+The following equations describe Preview 6 of the mod. Frontier supplies journal and status data and renders the scene. The mod combines those inputs with atmospheric estimates and procedural weather. Local humidity, ground conditions and winds are uncertain.
 
 ## From Scan to a vertical profile
 
@@ -50,3 +50,11 @@ Collisions of ice crystals and graupel in supercooled water motivate a proxy for
 Multiple scattering diffuses light in a cloud. A wind-relative mask and existing cloud opacity localize the glow. One potential pulse per 12 s window, a 0.09 s rise, a 0.45 s decay, colour and temperature thresholds are rendering choices. No charge transport, ground strikes or thunder are simulated.
 
 [Механизм электризации / NWS](https://www.weather.gov/safety/lightning-science-electrification) · [Murphy & Koop, 2005, Eq. 10](https://doi.org/10.1256/qj.04.94) · [GOES-R Data Book, §4](https://www.ospo.noaa.gov/resources/documents/GOES-RSeriesDataBook.pdf#page=58)
+
+## Visible rain · Preview 6
+
+The renderer samples seven distances from 0.92 to 19 m. Streak length uses the transverse relative velocity in m/s and a nominal exposure of 1/110 s. Width is limited by the pixel footprint. Falling motion and wind use the same local axes as the snow system.
+
+A distant veil has opacity 0.42 × (1 − exp(−0.0016 × I × d)), with dimensionless intensity I and view distance d capped at 1500 m. The extinction scale of 0.0016 m⁻¹ and sample distances are visual choices. There is no conversion to a rainfall rate.
+
+[Garg & Nayar, Photorealistic Rendering of Rain Streaks](https://cave.cs.columbia.edu/Statics/publications/pdfs/Garg_TOG06.pdf)

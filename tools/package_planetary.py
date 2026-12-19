@@ -34,7 +34,7 @@ parser.add_argument('--sign', metavar='THUMBPRINT', help='Require trusted Window
 args = parser.parse_args()
 root=Path(__file__).resolve().parents[1]
 out=root/'dist'
-name='EDAtmosphere-Preview-5'
+name='EDAtmosphere-Preview-6'
 dll=root/'build/native/edworld/edworld.dll'
 if not dll.is_file():
     raise SystemExit('Build the project first')
@@ -63,7 +63,7 @@ with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
         sums+=digest(data)+'  '+dest+'\n'
     guide=(root/'README-EN.md').read_text(encoding='utf-8')
     instructions=guide[guide.index('## Install or update'):guide.index('## Contributors')]
-    data=('# EDAtmosphere · Preview 5\n\n'+instructions.rstrip()+'\n').encode('utf-8')
+    data=('# EDAtmosphere · Preview 6\n\n'+instructions.rstrip()+'\n').encode('utf-8')
     z.writestr(name+'/INSTALL-EN.md',data)
     sums+=digest(data)+'  INSTALL-EN.md\n'
     z.writestr(name+'/SHA256SUMS.txt',sums)

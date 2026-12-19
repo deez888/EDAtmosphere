@@ -1358,8 +1358,11 @@ namespace edworld
         }
       auto const kind{static_cast<atmosphere_kind_e>(atmo_kind.load(std::memory_order_relaxed))};
       snow_t const snow{snow_of(kind, atmo_kind_cold.load(std::memory_order_relaxed))};
-      double const gravity{snow_gravity(snow_g, f.has_ground, f.gravity, f.planet_radius)};
-      if((not use_water and snow.under_clouds <= 0.f) or not snow_where(f.flags, f.flags2, f.has_ground, f.has_position))
+      // Odyssey can include Altitude in an outdoor on-foot status fix.
+      bool const on_foot{(f.flags2 & flags2_on_foot) != 0};
+      bool const foot_fix{on_foot && (f.has_ground || f.has_position)};
+      double const gravity{snow_gravity(snow_g, foot_fix, f.gravity, f.planet_radius)};
+      if((not use_water and snow.under_clouds <= 0.f) or not snow_where(f.flags, f.flags2, foot_fix, f.has_position))
         {
         snow_walk.have = false;
         return;
@@ -1396,7 +1399,7 @@ namespace edworld
       // Flags bit 29: the altitude from the mean radius (1) or from the ground under the ship (0); a switch moves it by the
       // ground's height and is a new reference, no move (research 2026-10-10: pads' one-off fixes, C7)
       bool const from_mean{((f.flags >> 29) & 1u) != 0u};
-      snow_eye_t const eye{snow_walked(snow_walk, f.latitude, f.longitude, f.altitude, f.has_ground, f.planet_radius, now, fix_at, from_mean)};
+      snow_eye_t const eye{snow_walked(snow_walk, f.latitude, f.longitude, f.altitude, foot_fix, f.planet_radius, now, fix_at, from_mean)};
       // the fall and the wind's drift summed here in double, the whole wrapped for the shader (C5)
       std::array<double, 2> const drift{snow_drift_step(snow_drift, v[2], now)};
       v[3] = snow_wrapped(eye.place[2] + snow_drift.fall);
@@ -1407,7 +1410,7 @@ namespace edworld
       v[8] = eye.speed[2];
       v[10] = static_cast<float>(drift[0]);
       v[11] = static_cast<float>(drift[1]);
-      if(f.has_ground)
+      if(foot_fix)
         v[9] += 4.f;  // on foot: the shader drops its 5 km limit over the mean radius (C21)
       if(use_water and water.rain)
         v[9] += rain_particle_bit;

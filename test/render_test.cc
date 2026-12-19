@@ -86,6 +86,8 @@ namespace
     float edge_pixel_scale{1.f};
     float phase_gain{};
     float lightning{};
+    bool on_foot{};
+    float walk_speed{};
     };
 
   auto warm_water_scan(float radius) -> planet_scan_t
@@ -405,7 +407,12 @@ namespace
       now.snow[0] = water.occupancy;
       now.snow[2] = water.fall_ms;
       now.snow[3] = snow_wrapped(s.seconds * water.fall_ms);
-      now.snow[9] = snow_parts_all + (water.rain ? rain_particle_bit : 0.f);
+      now.snow[9] = snow_parts_all + (water.rain ? rain_particle_bit : 0.f) + (s.on_foot ? 4.f : 0.f);
+      if(s.on_foot) {
+        now.snow[4]=snow_wrapped((s.seconds-1000.)*(s.walk_speed+0.7));
+        now.snow[6]=s.walk_speed;
+        now.snow[10]=0.7f;
+      }
       }
     else if(s.snow)
       {
@@ -1113,11 +1120,50 @@ auto main(int argc, char ** argv) -> int
     wet.name="water_rain_off";
     auto const before_rain=draw(g,wet);
     picture(wet,before_rain);
-    wet.name="water_rain_on";
+    wet.name="shower_cockpit";
     wet.water_gain=1.f;
     auto const rain=draw(g,wet);
     picture(wet,rain);
     check(measure(rain).finite && mean_difference(rain,before_rain)>0.0001,"water: humid daylight scene renders local rain");
+    auto walk=wet;
+    walk.on_foot=true;
+    walk.walk_speed=1.6f;
+    walk.look={1.04f,0.f,1.f};
+    walk.phase_gain=1.f;
+    auto const street=terrain_depth(width,height);
+    g.ctx->UpdateSubresource(depth,0,nullptr,street.data(),width*sizeof(float),0);
+    walk.name="walk_rain";
+    auto const shower=draw(g,walk);
+    picture(walk,landscape(shower,street,walk.sun));
+    walk.water_gain=0.f;
+    walk.name="walk_dry";
+    auto const dry_walk=draw(g,walk);
+    picture(walk,landscape(dry_walk,street,walk.sun));
+    walk.water_gain=1.f;
+    walk.seconds+=1.f/60.f;
+    auto const step=draw(g,walk);
+    double activity{};
+    std::size_t visible{};
+    for(std::size_t i=3;i<step.size();i+=4) {
+      double const da=std::abs(step[i]-shower[i]);
+      activity+=da;
+      if(da>0.015) ++visible;
+    }
+    std::printf("Walking rain: %zu / %zu moving pixels, mean alpha delta %.6f\n",visible,step.size()/4,4.*activity/step.size());
+    check(measure(shower).finite && mean_difference(shower,dry_walk)>.003 &&
+          visible>step.size()/4000 && visible<step.size()/8,"rain: visible moving streaks outdoors");
+    auto rain_delta=[&](scene_t c) {
+      auto const rainy=draw(g,c);
+      c.water_gain=0.f;
+      return mean_difference(rainy,draw(g,c));
+    };
+    plane(0.2f);
+    check(rain_delta(walk)==0.,"rain: nearby foreground protected");
+    plane(7.f);
+    check(rain_delta(walk)>1.e-5,"rain: drops visible in front of nearby terrain");
+    plane(0.f);
+    walk.scan={};
+    check(rain_delta(walk)==0.,"rain: no water data, no streaks");
     wet.scan=parse_planet_scan(R"({"event":"Scan","BodyName":"Test b","Radius":1079012.625,"SurfaceTemperature":250,"SurfaceGravity":1.25,"SurfacePressure":160,"AtmosphereComposition":[{"Name":"Water","Percent":50},{"Name":"Nitrogen","Percent":50}]})","Test b",wet.radius);
     wet.name="water_ice_on";
     auto const ice=draw(g,wet);

@@ -1037,7 +1037,53 @@ static const float snow_see_m = 5000.f;  // how far one sees in the densest snow
 static const float snow_sky_m = 1500.f;  // the way of a ray that meets no ground
 static const float snow_haze_most = 0.5f; // the haze never hides more than this (a white wall at 6 c, 2026-11-17)
 
-float4 snow_along(ps_in input, float3 ray, float3 centre)
+// Rain follows the local east/north/up frame. Analytic streaks on
+// concentric sampling shells avoid temporal jitter from the ice ray march.
+float4 rain_along(float3 dir, float3 light, float toward, float column, float way,
+                  float pixel_angle, bool streaks, bool mist)
+  {
+  if(way <= 0.65f) return 0.f;
+  float3 shift = float3(snow_east, snow_north, snow_up);
+  float3 velocity = float3(snow_drift_east + snow_v_east, snow_drift_north + snow_v_north,
+                           snow_fall + snow_v_up);
+  float3 projected = velocity - dir * dot(velocity, dir);
+  float speed = length(projected);
+  float3 axis = projected / max(speed, 1.e-5f);
+  float opacity = 0.f;
+  // Metres. At distance, each sample represents a wider bundle of drops.
+  static const float ranges[7] = {0.92f, 1.65f, 2.85f, 4.65f, 7.5f, 12.f, 19.f};
+  [loop] for(int i=0; i<(streaks ? 7 : 0); ++i)
+    {
+    float z = ranges[i];
+    if(z > way) break;
+    float size = i<3 ? 0.125f : (i<5 ? 0.25f : 0.5f);
+    float3 pos = (shift + dir * z) / size;
+    float3 id = floor(pos);
+    // All cell widths divide the CPU wrap distance (1024 m).
+    id -= floor(id * (size / 1024.f)) * (1024.f / size);
+    id += i * float3(19.f, 37.f, 71.f);
+    float key = hash(id + 17.f);
+    if(key > column) continue;
+    float3 rel = (frac(pos) - 0.5f) * size;
+    float3 offset = (float3(hash(id), hash(id+3.f), hash(id+7.f))-0.5f) * (0.54f * size);
+    float3 delta = rel - offset;
+    delta -= dir * dot(delta,dir);
+    float along = dot(delta,axis);
+    float3 normal = delta - axis * along;
+    float half_width = max(0.0007f, pixel_angle*z*0.68f);
+    float half_len = min(0.36f*size, speed*(1.f/110.f)) + half_width;
+    float lateral = saturate(1.f-dot(normal,normal)/(half_width*half_width));
+    float fade = 1.f-smoothstep(0.32f,0.5f,max(abs(rel.x),max(abs(rel.y),abs(rel.z)))/size);
+    float drop = lateral * saturate(1.f-abs(along)/half_len) * fade;
+    opacity += drop * (0.26f + 0.28f*key) * saturate(way-z) / (1.f+0.15f*z);
+    }
+  float veil = mist ? 0.42f*(1.f-exp(-0.0016f*column*way)) : 0.f;
+  float drops = min(0.65f, opacity);
+  float3 colour = light * (veil*(0.23f+0.11f*toward) + drops*(0.56f+0.28f*toward));
+  return float4(colour, veil+(1.f-veil)*drops);
+  }
+
+float4 snow_along(ps_in input, float3 ray, float3 centre, float limit)
   {
   // snow_parts: particles 1, haze 2, on foot 4, liquid water 8.
   float parts = fmod(snow_parts, 4.f);
@@ -1078,7 +1124,7 @@ float4 snow_along(ps_in input, float3 ray, float3 centre)
     over = blown(over, wind_angle * (cloud_wind_low + cloud_wind_high) * 0.5f);
     cover = saturate(cover + cloud_weather * weather_at(up, over, seed, sun_model) * kind / 0.3f);
     }
-  float many = snow_under * smoothstep(0.35f, 0.75f, cover) + snow_clear;
+  float many = snow_under * (rain ? smoothstep(0.14f,0.56f,cover) : smoothstep(0.35f, 0.75f, cover)) + snow_clear;
   if(many <= 0.f)
     return 0.f;
   // the star's light on them, none once it is under the horizon; in the colour of the kind's clouds
@@ -1090,6 +1136,14 @@ float4 snow_along(ps_in input, float3 ray, float3 centre)
 
   float3 ray_model = normalize((object_rows[9].xyz * ray.x + object_rows[10].xyz * ray.y + object_rows[11].xyz * ray.z) * inverse_square);
   float toward = saturate(dot(ray_model, sun_model));
+  [branch] if(rain)
+    {
+    float3 local = float3(dot(ray_model, east), dot(ray_model, north), dot(ray_model, up));
+    float focal = length(float3(frame_rows[269].x, frame_rows[270].x, frame_rows[271].x));
+    float angle = 2.f*cloud_pixel / max(cloud_view_width*focal, 1.f);
+    return rain_along(local, light, toward, saturate(many/0.15f), min(limit, snow_sky_m),
+                      angle, with_crystals, with_haze);
+    }
   float4 clip_ray = frame_rows[269] * ray.x + frame_rows[270] * ray.y + frame_rows[271] * ray.z;
   float scene = scene_depth.Load(int3(input.pos.xy * cloud_pixel, 0));
 
@@ -1154,8 +1208,7 @@ float4 snow_along(ps_in input, float3 ray, float3 centre)
     float along = dot(crystal - shift, dir);
     if(along < snow_near || along > way)
       continue;
-    // Broaden the apparent rain streak so it survives the half-resolution pass.
-    float own = rain ? 0.0015f : 0.001f + 0.002f * hash(cell + 11.f);
+    float own = 0.001f + 0.002f * hash(cell + 11.f);
     float pixel = pixel_angle * along;
     float size = max(own, pixel * 0.5f);
     float3 off = shift + dir * along - crystal;
@@ -1165,7 +1218,7 @@ float4 snow_along(ps_in input, float3 ray, float3 centre)
     float speck = exp(-2.f * dot(across, across) / (size * size)) * saturate(1.f - abs(on_way) / (streak * 0.5f + size));
     // near enough to show its shape: a soft hexagonal plate at its own turn
     float shown = smoothstep(2.f, 4.f, own / pixel);
-    if(!rain && shown > 0.f)
+    if(shown > 0.f)
       {
       float turn = 6.2831853f * hash(cell + 19.f);
       float2 q = float2(dot(off, side), dot(off, rise));
@@ -1176,7 +1229,7 @@ float4 snow_along(ps_in input, float3 ray, float3 centre)
     // as bright as it covers of the pixel; a face catching the star flashes, each crystal its own beat
     float covers = saturate((own / size) * (own / size));
     float beat = 1.f + 4.f * hash(cell + 23.f);
-    float flash = rain ? 0.f : pow(saturate(sin(6.2831853f * (time * beat + hash(cell + 29.f)))), 40.f) * (0.5f + 4.f * pow(toward, 4.f));
+    float flash = pow(saturate(sin(6.2831853f * (time * beat + hash(cell + 29.f)))), 40.f) * (0.5f + 4.f * pow(toward, 4.f));
     glow += speck * covers * (0.3f + 0.7f * hash(cell + 13.f)) * (0.2f + 0.3f * toward + flash);
     }
   float3 colour = light * (snow_albedo * glow * 12.f + haze * (0.1f + 0.13f * toward));
@@ -1422,7 +1475,7 @@ float4 ps_main(ps_in input) : SV_TARGET
     result = dust + (1.f - dust.a) * result;
     }
   // the snow and its haze stand before the clouds, near the eye
-  float4 snow = snow_along(input, ray, centre);
+  float4 snow = snow_along(input, ray, centre, limit);
   result = snow + (1.f - snow.a) * result;
   result.rgb += entry_light(input, ray, centre, limit);
   if(all(result == 0.f))
