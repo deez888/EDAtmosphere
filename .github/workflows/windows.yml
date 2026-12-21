@@ -42,6 +42,13 @@ jobs:
           ./tools/test-installer.ps1 -Archive $archive
           python tools/package_planetary.py --output-dir dist/ci
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $previous = Join-Path $env:RUNNER_TEMP 'edatmosphere-v1.3.0-final-2.zip'
+          Invoke-WebRequest -Uri 'https://github.com/deez888/EDAtmosphere/releases/download/v1.3.0-final-2/EDAtmosphere-FINAL-Windows.zip' -OutFile $previous
+          if ((Get-FileHash $previous -Algorithm SHA256).Hash -ine 'de6785a4365808c7cb453d49278c49b154807bff39cc682e3e6169ca94dd992e') {
+            throw 'Previous release fixture failed SHA-256 verification.'
+          }
+          $version = (Get-Content VERSION -Raw).Trim()
+          ./tools/test-exe-installer.ps1 -Setup "dist/ci/EDAtmosphere-$version-Setup-x64.exe" -PreviousZip $previous -WorkDirectory build/ci
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: EDAtmosphere-Windows-x64
