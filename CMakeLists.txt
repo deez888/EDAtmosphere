@@ -103,21 +103,38 @@ target_compile_definitions(edworld_imgui PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX _CR
                            "IMGUI_USER_CONFIG=\"imgui_config.h\"")
 target_include_directories(edworld_imgui PUBLIC src ${imgui} "${gen}")
 target_compile_options(edworld_imgui PRIVATE $<IF:$<STREQUAL:${CMAKE_CXX_COMPILER_FRONTEND_VARIANT},MSVC>,/W3,-Wall>)
+# ImGui stores source names in assertion strings. Record paths relative to
+# the checkout, and keep the PDB's CodeView reference independent of the host.
+file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}" edatm_native_source)
+set(edatm_prefix_maps
+    "-fmacro-prefix-map=${CMAKE_SOURCE_DIR}=."
+    "-fmacro-prefix-map=${edatm_native_source}=.")
+foreach(map IN LISTS edatm_prefix_maps)
+  if(CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    target_compile_options(edworld_imgui PRIVATE "/clang:${map}")
+  else()
+    target_compile_options(edworld_imgui PRIVATE "${map}")
+  endif()
+endforeach()
 add_dependencies(edworld_imgui edworld_generated)
 
 add_library(edworld_thunks OBJECT "${d3d11_PROXY_ASM}")
 target_compile_options(edworld_thunks PRIVATE /nologo)
 
-set(edworld_sources src/proxy.cc src/hooks.cc src/settings_log.cc src/game_state.cc src/panel_patch.cc
+set(edworld_sources src/proxy.cc src/hooks.cc src/settings_log.cc src/settings_menu.cc src/game_state.cc src/panel_patch.cc
                     src/shader_catalog.cc src/diagnostics.cc)
+
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" edatm_release_version LIMIT_COUNT 1)
 
 foreach(variant edworld edworld_eht)
   add_library(${variant} SHARED ${edworld_sources} "${d3d11_PROXY_DEF}")
   target_link_libraries(${variant} PRIVATE edworld_imgui edworld_thunks edplugin_common::edplugin_common simple_enum::simple_enum
                         kernel32 user32 advapi32 dxgi dxguid winhttp shell32 ole32 version)
-  target_compile_definitions(${variant} PRIVATE $<$<STREQUAL:${variant},edworld_eht>:EDWORLD_EHT>)
+  target_compile_definitions(${variant} PRIVATE $<$<STREQUAL:${variant},edworld_eht>:EDWORLD_EHT>
+                             EDATM_RELEASE_VERSION="${edatm_release_version}")
   edplugin_common_warnings(${variant})
-  target_link_options(${variant} PRIVATE LINKER:/DEBUG:FULL $<$<NOT:$<CONFIG:Debug>>:LINKER:/OPT:REF,/OPT:ICF>)
+  target_link_options(${variant} PRIVATE LINKER:/DEBUG:FULL "LINKER:/PDBALTPATH:${variant}.pdb" $<$<NOT:$<CONFIG:Debug>>:LINKER:/OPT:REF,/OPT:ICF>)
   set_target_properties(${variant} PROPERTIES
     PREFIX ""
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${variant}"

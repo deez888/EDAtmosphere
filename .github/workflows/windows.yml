@@ -1,0 +1,49 @@
+name: Windows build and tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      EDATM_TEST_WARP: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Restore pinned dependencies
+        shell: pwsh
+        run: ./tools/prepare-local.ps1
+      - name: Build Windows x64 and compile HLSL
+        shell: cmd
+        run: tools\build-windows.cmd
+      - name: Smoke and physics
+        shell: pwsh
+        run: ./tools/smoke-windows.ps1
+      - name: D3D11 synthetic scenes (WARP)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build/ci | Out-Null
+          ./build/native/test/render_test.exe build/ci/320 --size 320 160
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./build/native/test/render_test.exe build/ci/640 --size 640 320
+          exit $LASTEXITCODE
+      - name: Package and test installer
+        shell: pwsh
+        run: |
+          $archive = ./tools/package-windows.ps1 -OutputDirectory dist/ci
+          ./tools/test-installer.ps1 -Archive $archive
+          python tools/package_planetary.py --output-dir dist/ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: EDAtmosphere-Windows-x64
+          path: dist/ci/*
+          if-no-files-found: error

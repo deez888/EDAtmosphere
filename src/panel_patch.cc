@@ -18,6 +18,7 @@
 // D3D11 backend (its own context, no input, no files). Everything the game had bound is read back first and put
 // back after, and edworld's own draws go through its own objects.
 #include "panel_patch.h"
+#include "settings_menu.h"
 
 #include <d3d11_1.h>
 
@@ -3684,11 +3685,9 @@ namespace edworld
       }
     }  // namespace
 
-  auto build_info_after(ID3D11DeviceContext * ctx, ID3D11Device * device) -> void
+  auto build_info_after(ID3D11DeviceContext * ctx, ID3D11Device * device, bool menu, bool info) -> void
     {
     settings_t const & s{start_fields()};
-    if(s.build_info == 0)
-      return;
     LONGLONG const now{qpc()};
     static LONGLONG const frequency{[]() noexcept
                                       {
@@ -3751,7 +3750,7 @@ namespace edworld
       if(not told_no_back_buffer and (now - build_info_first_qpc) / f.QuadPart >= 30)
         {
         told_no_back_buffer = true;
-        if(not told_build_info)
+        if(info and not told_build_info)
           log_line("build_info: no swap chain's back buffer among the game's targets in 30 s; nothing drawn");
         }
       return;
@@ -3771,47 +3770,58 @@ namespace edworld
     other_target_since = false;
     build_info_drawn_qpc = now;
 
-    // edworld's line, then the other plugins' that say theirs (an export <name>_build_info(char *, int) -> its length):
-    // their version and mode, so a player sees that they run (edupscale leaves no blur to tell it by, 2026-11-19)
-    char lines[3][96]{};
-    if(char const * const refused{chain_refusal()}; refused[0])
-      format_into(lines[0], "EDAtmosphere FINAL off: 3Dmigoto before it ({})", refused);
-    else
-      format_into(lines[0], "EDAtmosphere FINAL");
-    std::uint32_t count{1};
-    using build_info_fn = int (*)(char *, int);
-    for(auto const [module, name]: {std::pair{L"edupscale.dll", "edupscale_build_info"}, std::pair{L"edwide_screen.dll", "edwide_screen_build_info"}})
-      if(HMODULE const m{GetModuleHandleW(module)})
-        if(auto const said{reinterpret_cast<build_info_fn>(reinterpret_cast<void *>(GetProcAddress(m, name)))})
-          if(said(lines[count], static_cast<int>(sizeof lines[count])) > 0)
-            lines[count++][sizeof lines[0] - 1] = '\0';
-    char const * const text{lines[0]};
     float const sw{static_cast<float>(d.Width)}, sh{static_cast<float>(d.Height)};
-    float const size{std::clamp(std::round(sh * 0.011f), 12.f, 48.f)};
-    ImVec2 const extent{r.font->CalcTextSizeA(size, FLT_MAX, 0.f, text)};
-    corner_text_t const at{
-      corner_text_at(s.build_info, d.Width, d.Height, std::ceil(extent.x), size, std::round(size * 0.6f))
-    };
     ImGui::SetCurrentContext(r.imgui);
     ImGuiIO & io{ImGui::GetIO()};
     io.DisplaySize = ImVec2{sw, sh};
     io.DeltaTime = 1.f / 60.f;
+    if(menu) settings_menu_input(d.Width, d.Height);
     ImGui_ImplDX11_NewFrame();
     ImGui::NewFrame();
-    ImDrawList * const dl{ImGui::GetBackgroundDrawList()};
-    // grey on a black shadow: readable on a bright planet and on space alike
-    dl->AddText(r.font, size, ImVec2{at.x + 1.f, at.y + 1.f}, IM_COL32(0, 0, 0, 200), text);
-    dl->AddText(r.font, size, ImVec2{at.x, at.y}, im_colour(0x9aa0a6u), text);
-    for(std::uint32_t i{1}; i < count; ++i)
+    if(menu) draw_settings_menu(d.Width, d.Height);
+    char lines[3][96]{};
+    std::uint32_t count{1};
+    if(info)
       {
-      ImVec2 const w{r.font->CalcTextSizeA(size, FLT_MAX, 0.f, lines[i])};
-      corner_text_t const li{corner_line_at(
-        s.build_info, d.Width, d.Height, std::ceil(w.x), size, std::round(size * 0.6f), std::round(size * 1.25f), i
-      )};
-      dl->AddText(r.font, size, ImVec2{li.x + 1.f, li.y + 1.f}, IM_COL32(0, 0, 0, 200), lines[i]);
-      dl->AddText(r.font, size, ImVec2{li.x, li.y}, im_colour(0x9aa0a6u), lines[i]);
+      ImDrawList * const dl{ImGui::GetBackgroundDrawList()};
+      // edworld's line, then the other plugins' that say theirs (an export <name>_build_info(char *, int) -> its length):
+      // their version and mode, so a player sees that they run (edupscale leaves no blur to tell it by, 2026-11-19)
+      if(char const * const refused{chain_refusal()}; refused[0])
+        format_into(lines[0], "EDAtmosphere FINAL off: 3Dmigoto before it ({})", refused);
+      else
+        format_into(lines[0], "EDAtmosphere FINAL {}", EDATM_RELEASE_VERSION);
+      using build_info_fn = int (*)(char *, int);
+      for(auto const [module, name]: {std::pair{L"edupscale.dll", "edupscale_build_info"}, std::pair{L"edwide_screen.dll", "edwide_screen_build_info"}})
+        if(HMODULE const m{GetModuleHandleW(module)})
+          if(auto const said{reinterpret_cast<build_info_fn>(reinterpret_cast<void *>(GetProcAddress(m, name)))})
+            if(said(lines[count], static_cast<int>(sizeof lines[count])) > 0)
+              lines[count++][sizeof lines[0] - 1] = '\0';
+      char const * const text{lines[0]};
+      float const size{std::clamp(std::round(sh * 0.011f), 12.f, 48.f)};
+      ImVec2 const extent{r.font->CalcTextSizeA(size, FLT_MAX, 0.f, text)};
+      corner_text_t const at{
+        corner_text_at(s.build_info, d.Width, d.Height, std::ceil(extent.x), size, std::round(size * 0.6f))
+      };
+      // grey on a black shadow: readable on a bright planet and on space alike
+      dl->AddText(r.font, size, ImVec2{at.x + 1.f, at.y + 1.f}, IM_COL32(0, 0, 0, 200), text);
+      dl->AddText(r.font, size, ImVec2{at.x, at.y}, im_colour(0x9aa0a6u), text);
+      for(std::uint32_t i{1}; i < count; ++i)
+        {
+        ImVec2 const w{r.font->CalcTextSizeA(size, FLT_MAX, 0.f, lines[i])};
+        corner_text_t const li{corner_line_at(
+          s.build_info, d.Width, d.Height, std::ceil(w.x), size, std::round(size * 0.6f), std::round(size * 1.25f), i
+        )};
+        dl->AddText(r.font, size, ImVec2{li.x + 1.f, li.y + 1.f}, IM_COL32(0, 0, 0, 200), lines[i]);
+        dl->AddText(r.font, size, ImVec2{li.x, li.y}, im_colour(0x9aa0a6u), lines[i]);
+        }
       }
     ImGui::Render();
+    if(menu)
+      {
+      io.MouseDrawCursor = false;
+      io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+      io.ConfigFlags |= ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoKeyboard;
+      }
     {
     state_scope_t const kept{ctx};
     ctx->OMSetRenderTargets(1, &rtv, nullptr);
@@ -3820,13 +3830,13 @@ namespace edworld
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     }
     rtv->Release();
-    if(not told_build_info)
+    if(info and not told_build_info)
       {
       told_build_info = true;
       hud_span_t const hud{hud_span(d.Width, d.Height)};
       log_line(
         "build_info: \"{}\" drawn in corner {} of the back buffer {}x{} (format {}), of its HUD's part x {} width {}",
-        text,
+        "EDAtmosphere",
         s.build_info,
         d.Width,
         d.Height,

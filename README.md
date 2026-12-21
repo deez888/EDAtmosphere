@@ -1,33 +1,22 @@
-# EDAtmosphere · FINAL
+# EDAtmosphere FINAL 1.4.0
 
-**Elite Dangerous Odyssey · Windows x64 · Direct3D 11 · RU / EN**
+**Elite Dangerous: Odyssey · Windows x64 · Direct3D 11**
 
-[**Скачать сборку / Download ZIP**](releases/EDAtmosphere-FINAL-Windows.zip) · [Инструкция](README-RU.md) · [English](README-EN.md) · [Разработка / Build](DEVELOPMENT.md) · [Release notes](RELEASE-NOTES.md)
+[Скачать / Download](https://github.com/deez888/EDAtmosphere/releases/latest) · [Инструкция](README-RU.md) · [English guide](README-EN.md) · [Сборка / Build](docs/BUILD-RU.md)
 
-![Approach to HIP 35985 6 b](media/screenshots/limb.jpg)
+![Облачные фронты в Hyades / Cloud fronts in Hyades](media/screenshots/final/hyades-cloud-fronts.jpg)
 
-Облака в два слоя, дымка на дальнем рельефе и свечение при планировании на существующих атмосферных планетах. Мод не добавляет новые места посадки. Скачайте ZIP и откройте **START.html**. Для установки нужны только два файла.
+EDAtmosphere добавляет объёмные и перистые облака, погодные фронты, атмосферное рассеяние, дымку, снег и ледяные частицы на подходящих планетах, сияния и свечение при входе в атмосферу. **F10** открывает меню эффектов и пресетов. Для первой установки скачайте EXE. Для ручной установки доступен отдельный ZIP.
 
-Two cloud layers, aerial perspective and glide glow for existing atmospheric worlds. Landing permissions are unchanged. Download the ZIP and open **START.html**, then choose **English**. Only two files go into the game folder.
+EDAtmosphere adds volumetric and high clouds, weather fronts, atmospheric scattering, haze, snow and ice particles on suitable worlds, aurorae, and entry glow. Press **F10** to choose effects and quality presets. Download the EXE for guided setup or the ZIP for manual installation.
 
-| Шаг | Русский | English |
-|---|---|---|
-| 01 | Закройте игру. Распакуйте ZIP. | Close the game and extract the ZIP. |
-| 02 | Найдите `EliteDangerous64.exe` в папке игры. | Locate `EliteDangerous64.exe` inside the game folder. |
-| 03 | Сохраните копии старых файлов. Проверьте совместимость других DLL. | Back up existing files. Check other DLLs for compatibility. |
-| 04 | Скопируйте `d3d11.dll` и `edworld.ini` рядом с EXE. | Copy `d3d11.dll` and `edworld.ini` next to the EXE. |
-| 05 | Запустите игру. И изучайте вселенную с новыми эмоциями. | Launch the game. And explore the universe with new emotions. |
+| Горизонт / Horizon | Меню / Settings |
+|---|---|
+| ![Низкий полёт над Nandhis B 1 / Low flight over Nandhis B 1](media/screenshots/final/nandhis-surface-horizon.jpg) | ![Меню с пресетом Medium / Settings with Medium selected](media/screenshots/final/in-game-settings.jpg) |
+
+Кадры из игры / In-game captures. [Вид с орбиты / View from orbit](media/screenshots/final/nandhis-atmospheric-limb.jpg)
 
 [![Поддержать / Donate](media/support/button.svg)](SUPPORT.md)
-
-## Полёт / Flight
-
-| Вход / Entry | Горизонт / Horizon |
-|---|---|
-| ![Glide](media/screenshots/entry.jpg) | ![Haze](media/screenshots/horizon.jpg) |
-| ![On foot](media/screenshots/ship.jpg) | ![Orbit](media/screenshots/far-orbit.jpg) |
-
-[Галерея / Gallery](media/screenshots) · [Тестовые кадры / Shader tests](media/validation) · [Сборка / Development](DEVELOPMENT.md) · [Исходный README / Upstream](README-edworld.md)
 
 ## Контрибьюторы / Contributors
 

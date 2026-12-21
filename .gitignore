@@ -2,3 +2,19 @@ build/
 __pycache__/
 /edplugin_common/
 /dist/
+/agent_state.json
+/task_board.json
+/.vs/
+/CMakeUserPresets.json
+*.user
+*.log
+
+# Local test and packaging artifacts
+/work/
+/outputs/
+*.pdb
+*.dmp
+*.tmp
+*.zip.sha256
+*.exe.sha256
+Thumbs.db

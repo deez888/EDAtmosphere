@@ -13,6 +13,7 @@
 #include <winhttp.h>
 
 #include <algorithm>
+#include <vector>
 #include <array>
 #include <atomic>
 #include <cmath>
@@ -491,51 +492,88 @@ namespace edworld
       return 0;
       }
 
-    // Background thread only. Bound the search to six recent journals, 1 MiB each.
-    auto recent_scan(std::wstring const & path, std::string_view body, double radius) -> planet_scan_t
+    // Background thread only. Allow previously visited bodies to be recovered
+    // after a restart. Search newest first, with bounded read buffers.
+    auto recent_scan(std::wstring const & path, std::string_view body, double radius, bool latest_only) -> planet_scan_t
       {
       auto const split{path.find_last_of(L"\\/")};
-      if(split == std::wstring::npos || body.empty() || !(radius > 0)) return {};
+      if(split == std::wstring::npos || !(radius > 0)) return {};
       auto const dir{path.substr(0, split + 1)};
-      std::array<std::wstring, 6> recent{};
+      std::vector<std::wstring> recent;
       WIN32_FIND_DATAW fd{};
       HANDLE const search{FindFirstFileW((dir + L"Journal.*.log").c_str(), &fd)};
       if(search == INVALID_HANDLE_VALUE) return {};
       do
         {
         if(fd.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
-        std::wstring name{fd.cFileName};
-        for(auto & item : recent)
-          if(name > item) name.swap(item);
+        recent.emplace_back(fd.cFileName);
         }
       while(FindNextFileW(search, &fd));
       FindClose(search);
+      std::sort(recent.rbegin(), recent.rend());
       std::string tail(1024u * 1024u, '\0');
+      std::string system;
       for(auto const & name : recent)
         {
         if(name.empty()) break;
         HANDLE const file{CreateFileW((dir + name).c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                       nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr)};
         if(file == INVALID_HANDLE_VALUE) continue;
-        LARGE_INTEGER size{}, offset{};
-        DWORD bytes{};
-        if(GetFileSizeEx(file, &size))
-          {
-          offset.QuadPart = std::max(0LL, size.QuadPart - static_cast<long long>(tail.size()));
-          if(SetFilePointerEx(file, offset, nullptr, FILE_BEGIN))
-            if(!ReadFile(file, tail.data(), static_cast<DWORD>(tail.size()), &bytes, nullptr)) bytes = 0;
-          }
+        LARGE_INTEGER size{};
+        GetFileSizeEx(file, &size);
+        // Keep a split record until its start is read in the preceding block.
+        auto backwards = [&](auto visit) {
+          auto end = size.QuadPart;
+          std::string partial;
+          while(end > 0)
+            {
+            LARGE_INTEGER offset{};
+            offset.QuadPart = std::max(0LL, end - static_cast<long long>(tail.size()));
+            DWORD bytes{};
+            auto length = static_cast<DWORD>(end - offset.QuadPart);
+            if(!SetFilePointerEx(file, offset, nullptr, FILE_BEGIN) ||
+               !ReadFile(file, tail.data(), length, &bytes, nullptr) || bytes != length) break;
+            end = offset.QuadPart;
+            std::string_view lines{tail.data(), bytes};
+            while(!lines.empty())
+              {
+              auto pos = lines.rfind('\n');
+              auto line = lines.substr(pos == lines.npos ? 0 : pos + 1);
+              if(pos == lines.npos && end > 0)
+                {
+                if(partial.size() + line.size() > tail.size()) return;
+                partial.insert(0, line);
+                break;
+                }
+              if(!partial.empty())
+                {
+                partial.insert(0, line);
+                if(visit(partial)) return;
+                partial.clear();
+                }
+              else if(visit(line)) return;
+              if(pos == lines.npos) break;
+              lines = lines.substr(0, pos);
+              }
+            if(latest_only) break;
+            }
+          };
+        if(body.empty() && system.empty())
+          backwards([&](std::string_view line) {
+            system = arrival_system(line);
+            return !system.empty();
+            });
+        planet_scan_t data{};
+        if(!body.empty() || !system.empty())
+          backwards([&](std::string_view line) {
+            if(line.find("Scan") == line.npos) return false;
+            data = parse_planet_scan(line, body, radius, system);
+            return data.radius > 0.;
+            });
         CloseHandle(file);
-        std::string_view lines{tail.data(), bytes};
-        while(!lines.empty())
-          {
-          auto const pos{lines.rfind('\n')};
-          if(pos == std::string_view::npos && offset.QuadPart > 0) break;
-          auto const data{parse_planet_scan(lines.substr(pos == std::string_view::npos ? 0 : pos+1), body, radius)};
-          if(data.radius > 0) return data;
-          if(pos == std::string_view::npos) break;
-          lines = lines.substr(0, pos);
-          }
+        if(data.radius > 0.) return data;
+        if(body.empty() && system.empty()) break;
+        if(latest_only) break;
         }
       return {};
       }
@@ -555,13 +593,19 @@ namespace edworld
       flight_t last_fix{};
       std::string scan_body;
       planet_scan_t scan{};
-      ULONGLONG retry_scan{};
+      ULONGLONG retry_scan{}, scan_since{};
+      double searched_radius{};
 #if defined(EDWORLD_EHT)
       std::string dump_seen;  // the data source's dump counter as last read; its change asks for a whole frame
       bool dump_known{};
 #endif
       for(;;)
         {
+        if(!atmosphere_enabled())
+          {
+          Sleep(100);
+          continue;
+          }
 #if defined(EDWORLD_EHT)
         if(not start_fields().shm_dir.empty())
           {
@@ -587,11 +631,11 @@ namespace edworld
           // the game ends the file with "}\r\n"
           auto const last{text.find_last_not_of(" \t\r\n")};
           bool const complete{ok and flags_ok and last != std::string::npos and text[last] == '}'};
-          // Flags2 bit 19 (hyperdrive charging) stays set through the witchspace tunnel, until FSDJump;
-          // Flags bit 30 (FSD jump) is set from StartJump on, when the jump panel is already gone
-          bool const now_charging{
-            complete ? (flags2 & (1ull << 19)) != 0 and (flags & (1ull << 30)) == 0 : last_charging
-          };
+          // Flags bit 30 marks both an in-system FSD countdown and a hyperspace jump.
+          // Flags2 bit 19 identifies the hyperspace charge and stays set through the tunnel.
+          bool const fsd_jump = (flags & (1ull << 30)) != 0;
+          bool const hyperdrive = (flags2 & (1ull << 19)) != 0;
+          bool const now_charging = complete ? hyperdrive && !fsd_jump : last_charging;
           charging.store(now_charging, std::memory_order_relaxed);
           if(complete)
             {
@@ -601,20 +645,43 @@ namespace edworld
             auto const ticks{[](FILETIME const & t) { return (static_cast<std::uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime; }};
             std::uint64_t const age_100ns{written.dwHighDateTime or written.dwLowDateTime ? ticks(now_ft) - std::min(ticks(now_ft), ticks(written)) : 0u};
             read_flight(text, flags, flags2, static_cast<std::uint32_t>(std::min<std::uint64_t>(age_100ns / 10000u, 2000u)), last_fix);
-            if(start_fields().clouds && start_fields().clouds_volume && (last_fix.has_position || last_fix.has_ground))
+            if(fsd_jump && hyperdrive)
               {
-              auto const body{string_after(text, "\"BodyName\"", 0)};
-              auto const tick{GetTickCount64()};
-              if(!body.empty() && (body != scan_body || (scan.radius == 0 && tick >= retry_scan)))
-                {
-                scan_body = body;
-                scan = recent_scan(path, body, last_fix.planet_radius);
-                retry_scan = tick + 60000;
-                if(scan.radius > 0)
-                  log_line("clouds: journal scan R {:.0f} m, {:.1f} K, {:.3f} m/s2, {:.1f} Pa", scan.radius, scan.kelvin, scan.gravity, scan.pressure);
-                }
-              last_fix.scan = !body.empty() && scan.matches(last_fix.planet_radius) ? scan : planet_scan_t{};
+              scan = {};
+              scan_body.clear();
+              searched_radius = 0.;
+              scan_since = 0;
               }
+            // During a supercruise countdown the surface fix may vanish while the same
+            // shell is still being drawn. Keep its scan and the original blend timestamp.
+            else if(!fsd_jump && start_fields().clouds && start_fields().clouds_volume)
+              {
+              auto const body = last_fix.planet_radius > 0. ? string_after(text, "\"BodyName\"", 0) : std::string_view{};
+              double const radius = body.empty() ? atmo_kind_radius.load(std::memory_order_relaxed) : last_fix.planet_radius;
+              auto const tick = GetTickCount64();
+              bool const changed = std::abs(radius - searched_radius) >= 4. || (!body.empty() && body != scan_body);
+              if(radius > 0. && (changed || ((!scan.clear_cloud_decks && (!scan.matches(radius) || scan.optics.molar <= 0.)) && tick >= retry_scan)))
+                {
+                auto const found = recent_scan(path, body, radius, !changed);
+                if(!scan.matches(radius) || (!body.empty() && !scan_body.empty() && body != scan_body))
+                  {
+                  scan = {};
+                  scan_since = 0;
+                  scan_body.clear();
+                  }
+                if(found.radius > 0. && (found.optics.molar > 0. || found.clear_cloud_decks || scan.radius == 0.))
+                  {
+                  if(scan.optics.molar <= 0.) scan_since = GetTickCount64();
+                  scan = found;
+                  log_line("clouds: journal scan R {:.0f} m, {:.1f} K, {:.3f} m/s2, {:.1f} Pa", scan.radius, scan.kelvin, scan.gravity, scan.pressure);
+                  }
+                searched_radius = radius;
+                if(!body.empty()) scan_body = body;
+                retry_scan = tick + 3000;
+                }
+              }
+            last_fix.scan_since_ms = scan_since;
+            last_fix.scan = scan;
             apply_place(last_fix);
             }
           auto const dest_at{text.find("\"Destination\"")};

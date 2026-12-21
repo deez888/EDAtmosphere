@@ -5,6 +5,7 @@
 #include "game_state.h"
 #include "panel_math.h"
 #include "runtime.h"
+#include "settings_menu.h"
 
 #include <edplugin_common/ini/ini.h>
 #include <edplugin_common/ini/live.h>
@@ -102,6 +103,13 @@ namespace edworld
       {"creator_pass", &settings_t::creator_pass, g::other, r::at_start, "dll names by commas, or empty", "dlls passed over when edworld tells who asks for a device: a program that puts itself in the game's own call (an antivirus's hooks; `bdhkm64.dll`, seen in a player's log, by default); without it a device asked through such a dll is taken for an overlay's and not followed, and edworld draws nothing. The log's `not followed` line names the dll"},
       {"build_info", &settings_t::build_info, g::other, r::at_start, "0..4", "edworld's name and version, small and grey, in a corner of the picture (the swap chain's back buffer, after the game's own drawing of it; in a picture wider than 16:9 - one wide window or a desktop over several monitors - a corner of its middle part of the picture's height x 16/9, where the game lays its HUD): `1` top left, `2` top right, `3` bottom right, `4` bottom left; `0` = none; edupscale's and edwide_screen's lines (version, what they do now) beside it when they are loaded; edworld_eht's says it is off when a 3Dmigoto (EDHM) stands before it in the chain. The log's `build_info:` line says where it went, or that no back buffer was seen", "edworld's version in a corner of the screen: 1 top left, 2 top right, 3 bottom right, 4 bottom left, 0 = none"},
       {"status_file", &settings_t::status_file, g::other, r::at_start, "a path or empty", "the game's `Status.json`, the journals beside it; empty = in Saved Games; for a game whose Saved Games lie elsewhere", "The game's Status.json, the journals beside it; empty = the Saved Games folder; change it only if edworld looks in the wrong place", value_e::raw},
+      {"atmosphere_enabled", &settings_t::atmosphere_enabled, g::other, r::live, "0, 1", "Master switch for EDAtmosphere"},
+      {"menu_key", &settings_t::menu_key, g::other, r::live, "1..12", "Settings menu function key, F1 to F12"},
+      {"quality_preset", &settings_t::quality_preset, g::clouds, r::live, "0..4", "Saved menu profile: Low, Medium, High, Ultra, Custom"},
+      {"lower_clouds", &settings_t::lower_clouds, g::clouds, r::live, "0, 1", "Draw the lower cloud layer"},
+      {"clouds_half_resolution", &settings_t::clouds_half_resolution, g::clouds, r::live, "0, 1", "Use the half-size volume target when available"},
+      {"snow_haze", &settings_t::snow_haze, g::clouds, r::live, "0, 1", "Near-ground haze associated with snow, requires snow"},
+      {"snow_crystals", &settings_t::snow_crystals, g::clouds, r::live, "0, 1", "Draw falling crystals when snow is enabled"},
       {"clouds", &settings_t::clouds, g::clouds, r::at_start, "0, 1", "clouds over a planet with an atmosphere that the game draws without any; `0` = none, and then nothing of the clouds is read again while the game runs", "Clouds over planets with an atmosphere: 0 = none"},
       {"clouds_height", &settings_t::clouds_height, g::clouds, r::at_start, "0..0.05", "the flat layer's height over the surface, as a part of the planet's radius", "the layer's height over the surface, as a part of the planet's radius"},
       {"clouds_alpha", &settings_t::clouds_alpha, g::clouds, r::at_start, "0..1", "how much the flat layer covers what is under it, `0` nothing to `1` all", "how much they cover what is under them, 0 to 1"},
@@ -110,14 +118,14 @@ namespace edworld
       {"clouds_volume", &settings_t::clouds_volume, g::clouds, r::at_start, "0, 1", "`1` = clouds with depth you fly through; `0` = the flat layer, lighter for a weaker graphics card", "Clouds with depth you fly through: 0 = the flat layer, lighter for a weaker graphics card"},
       {"clouds_bottom", &settings_t::clouds_bottom, g::clouds, r::at_start, "0..clouds_top", "where the clouds with depth begin over the surface, as a part of the planet's radius"},
       {"clouds_top", &settings_t::clouds_top, g::clouds, r::at_start, "over clouds_bottom", "where the clouds with depth end over the surface, as a part of the planet's radius"},
-      {"clouds_steps", &settings_t::clouds_steps, g::clouds, r::at_start, "1..256 (clamped)", "the steps a ray takes through the clouds with depth: fewer are lighter for the graphics card and coarser"},
+      {"clouds_steps", &settings_t::clouds_steps, g::clouds, r::live, "1..256 (clamped)", "the steps a ray takes through the clouds with depth: fewer are lighter for the graphics card and coarser"},
       {"clouds_density", &settings_t::clouds_density, g::clouds, r::at_start, "0 and more", "how thick the clouds with depth are"},
       {"clouds_opacity", &settings_t::clouds_opacity, g::clouds, r::at_start, "0..1", "how much the clouds with depth cover at most; the kinds' clouds (`clouds_by_kind`) are scaled by it"},
       {"clouds_min_light", &settings_t::clouds_min_light, g::clouds, r::at_start, "0 and more", "the star's light the clouds with depth get at least, in the game's units, so a faint star does not lose them; the light's hue stays; `0` = as the game gives it", "the star's light the clouds with depth get at least, so a faint star does not lose them; 0 = as the game gives it"},
       {"clouds_under_gain", &settings_t::clouds_under_gain, g::clouds, r::at_start, "1 and more", "how much lighter the clouds with depth are seen from under them, against a day's sky; `1` = as they are", "how much lighter the clouds with depth are seen from under them, 1 = as they are"},
       {"clouds_detail", &settings_t::clouds_detail, g::clouds, r::at_start, "0..1", "how much the fine shape near you cuts the clouds with depth; `0` = none, a smooth fog from the ground", "how much the fine shape near you cuts the clouds with depth, 0 = none: a smooth fog from the ground"},
       {"clouds_detail_size", &settings_t::clouds_detail_size, g::clouds, r::at_start, "over 0", "the fine shape's largest lumps, in metres"},
-      {"clouds_detail_range", &settings_t::clouds_detail_range, g::clouds, r::at_start, "over 0", "how far from you the fine shape reaches, in metres"},
+      {"clouds_detail_range", &settings_t::clouds_detail_range, g::clouds, r::live, "over 0", "how far from you the fine shape reaches, in metres"},
       {"clouds_detail_edge", &settings_t::clouds_detail_edge, g::clouds, r::at_start, "over 0", "how sharp a cloud's edge is near you; more = sharper"},
       {"clouds_detail_gap", &settings_t::clouds_detail_gap, g::clouds, r::at_start, "0..1", "how much clear sky the fine shape opens among the clouds with depth near you, from under them too; more = thinner, the view from orbit stays", "how much clear sky there is among the clouds with depth near you, from under them too; more = thinner, the view from orbit stays"},
       {"clouds_wind_low", &settings_t::clouds_wind_low, g::clouds, r::at_start, "0 and more", "the wind at the floor of the clouds with depth, km/h; with `clouds_wind_high` both `0` = still clouds", "the wind in km/h at the floor of the clouds with depth and at their top; both 0 = still clouds"},
@@ -325,6 +333,14 @@ namespace edworld
     constinit std::atomic<std::uint32_t> taken_generation{};
     edplugin_common::ini_watch_t ini_watch;
     edplugin_common::ini_told_t told;
+    constinit std::atomic<bool> enabled{true};
+    constinit std::atomic<std::uint32_t> menu_key{10};
+
+    auto mirror_menu(settings_t const & s) noexcept -> void
+      {
+      enabled.store(s.atmosphere_enabled, std::memory_order_relaxed);
+      menu_key.store(s.menu_key, std::memory_order_relaxed);
+      }
 
     auto log_completion(edplugin_common::ini_complete_t const & done) -> void
       {
@@ -383,7 +399,12 @@ namespace edworld
       }
 
     ///\brief the values held to their ranges after a read (the table's "(clamped)" of the clouds and the aurora)
-    auto clamp(settings_t & s) noexcept -> void { clouds_settings_held(s); }
+    auto clamp(settings_t & s) noexcept -> void
+      {
+      clouds_settings_held(s);
+      s.menu_key = std::clamp(s.menu_key, 1u, 12u);
+      s.quality_preset = std::min(s.quality_preset, custom_quality);
+      }
 
     ///\brief live3_settings_t's lines (a live setting or a take on a thread other than the render one) to the log
     auto told_by_live(std::string_view line) noexcept -> void { log_line("{}", line); }
@@ -399,6 +420,7 @@ namespace edworld
         settings_t s{};
         s.dir = output_dir;
         edplugin_common::live3_start(live, s, told_by_live);
+      mirror_menu(s);
         }
       catch(...)
         {
@@ -437,6 +459,7 @@ namespace edworld
         log_notes(read.notes);
       clamp(s);
       edplugin_common::live3_start(live, s, told_by_live);
+      mirror_menu(s);
       }
     catch(std::exception const & e)
       {
@@ -475,6 +498,7 @@ namespace edworld
       edplugin_common::at_start_changes(table, s, read, at_start, told, read.notes);
       log_notes(read.notes);
       live.load(std::memory_order_acquire)->publish(s, table);
+      mirror_menu(s);
       // the live rows as published: publish copies exactly these fields of `s`
       std::string values;
       for(setting_t const & row: rows)
@@ -494,6 +518,48 @@ namespace edworld
       {
       log_line("settings: the ini not read again");
       }
+    }
+
+  auto atmosphere_enabled() noexcept -> bool { return enabled.load(std::memory_order_relaxed); }
+
+  auto settings_menu_key() noexcept -> std::uint32_t { return menu_key.load(std::memory_order_relaxed); }
+
+  auto apply_menu_settings(settings_t const & draft) -> void
+    {
+    settings_t s{acquire_settings()};
+    for(auto const & row : rows)
+      if(is_menu_setting(row.name))
+        edplugin_common::ini_copy_field(s, draft, row.field);
+    clamp(s);
+    live.load(std::memory_order_acquire)->publish(s, table);
+    mirror_menu(s);
+    }
+
+  auto save_menu_settings(settings_t const & s) noexcept -> bool
+    {
+    try
+      {
+      auto const & path = ini_watch.path();
+      if(path.empty()) return false;
+      auto const original = edplugin_common::read_text(path);
+      if(!original || edplugin_common::ini_is_utf16(*original)) return false;
+      std::vector<std::pair<std::string_view, std::string>> values;
+      for(auto const & row : rows)
+        if(is_menu_setting(row.name))
+          values.emplace_back(row.name, edplugin_common::ini_value_text(s, row.field));
+      auto const updated = update_menu_ini(*original, values);
+      if(updated == *original) return true;
+      auto const temporary = path + L".menu-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+      if(!write_whole_file(temporary, updated.data(), updated.size())) return false;
+      if(edplugin_common::read_text(path) == original &&
+         MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        {
+        return true;
+        }
+      DeleteFileW(temporary.c_str());
+      }
+    catch(...) {}
+    return false;
     }
 
   auto write_settings_doc() noexcept -> bool

@@ -1,4 +1,4 @@
-// edworld: the clouds' constant buffer (clouds3d.hlsl's `clouds` at b4, 136 floats) made of the settings, the planet
+// edworld: the clouds' constant buffer (clouds3d.hlsl's `clouds` at b4, 152 floats) made of the settings, the planet
 // as read and the frame. One place for the game's draw (hooks.cc, from what it read) and the render test
 // (test/render_test.cc, from a scene of its own), so the test draws what the game gets.
 #pragma once
@@ -16,7 +16,7 @@
 
 namespace edworld
   {
-  inline constexpr std::size_t clouds_value_count{136u};
+  inline constexpr std::size_t clouds_value_count{156u};
 
   ///\brief the planet the clouds are for, as read off the game (hooks.cc) or set by a test
   struct clouds_planet_t
@@ -40,11 +40,53 @@ namespace edworld
     float pixel{1.f};         ///< 2 when the volume is drawn at half size
     float port_height{};      ///< picture height in pixels
     planet_scan_t scan{};
+    float scan_weight{1.f};
+    atmosphere_kind_e native_optical_kind{atmosphere_kind_e::unknown};
+    bool game_atmosphere_shell{}; // actual atmosphere draw, even before a Scan is read
     float entry_radius{};
     float entry{};            ///< smoothed glide effect strength
     float port_width{};       ///< the picture's width, pixels
     float noise_shift{};      ///< the steps' start moved by this, 0..1 (clouds_noise_shift)
     std::array<float, 12> snow{};  ///< the snow's values 112..123 (hooks.cc keeps the eye's way)
+    };
+
+  // Pure, stable parts of the draw constants. Each rendering thread owns
+  // its memo; the scan fade, winds, light and aurora animation are live.
+  struct clouds_solver_cache_t
+    {
+    struct optics_t
+      {
+      atmosphere_kind_e kind{atmosphere_kind_e::unknown};
+      double radius{};
+      planet_scan_t scan{};
+      scattering_profile_t value{};
+
+      auto get(atmosphere_kind_e k, double r, planet_scan_t const & s) noexcept -> scattering_profile_t
+        {
+        if(kind != k || radius != r || !(scan == s))
+          {
+          kind = k;
+          radius = r;
+          scan = s;
+          value = scattering_profile(k, r, s);
+          }
+        return value;
+        }
+      };
+    optics_t prior, measured;
+    std::array<float, 3> cyclone_key{};
+    cyclone_set_t cyclones{};
+
+    auto cyclone_profile(float radius, float rossby, float spin) noexcept -> cyclone_set_t
+      {
+      std::array<float, 3> const key{radius, rossby, spin};
+      if(key != cyclone_key)
+        {
+        cyclone_key = key;
+        cyclones = cyclones_of(rossby, static_cast<std::uint64_t>(std::llround(radius)), spin);
+        }
+      return cyclones;
+      }
     };
 
   ///\brief what the values were made of, for the log lines of a change
@@ -100,12 +142,14 @@ namespace edworld
     s.aurora_dance = std::clamp(s.aurora_dance, 0.f, 2.f);
     }
 
-  ///\brief values 0..135 of the clouds' buffer: the start-only fields from `start`, the live ones from `s` (the game
+  ///\brief values 0..151 of the clouds' buffer: the start-only fields from `start`, the live ones from `s` (the game
   /// gives the two from their own places; a test may give the same settings twice)
   inline auto clouds_values(settings_t const & start, settings_t const & s, clouds_planet_t const & p,
-                            clouds_frame_t const & f, std::array<float, clouds_value_count> & v) -> clouds_report_t
+                            clouds_frame_t const & f, std::array<float, clouds_value_count> & v,
+                            clouds_solver_cache_t * cache = nullptr) -> clouds_report_t
     {
     v.fill(0.f);
+    if(f.scan.clear_cloud_decks) v[150] = static_cast<float>(f.scan.radius);
     v[128] = std::clamp(s.upper_clouds, 0.f, 1.f);
     v[129] = std::clamp(s.haze_strength, 0.f, 2.f);
     v[130] = std::clamp(s.entry_glow, 0.f, 1.f) * std::clamp(f.entry, 0.f, 1.f);
@@ -115,15 +159,16 @@ namespace edworld
     v[1] = start.clouds_top;
     v[2] = start.clouds_cover;
     v[3] = start.clouds_light;
-    v[4] = clouds_steps_held(start.clouds_steps);
+    v[4] = clouds_steps_held(s.clouds_steps);
     v[5] = start.clouds_density;
     v[6] = start.clouds_opacity;
+    v[152] = s.lower_clouds ? 0.f : 1.f;
     v[7] = start.clouds_top_gain;
     v[8] = start.clouds_min_light;
     v[9] = start.clouds_under_gain;
     v[10] = start.clouds_detail;
     v[11] = start.clouds_detail_size;
-    v[12] = start.clouds_detail_range;
+    v[12] = s.clouds_detail_range;
     v[13] = start.clouds_detail_edge;
     v[14] = start.clouds_detail_gap;
     v[15] = f.seconds;
@@ -148,20 +193,57 @@ namespace edworld
     // the flicker's phase, wound in double: the shader's float seconds lose the 8 Hz after hours (C23)
     v[91] = static_cast<float>(std::fmod(f.flicker_s * 50.265, 6.283185307179586));
     std::copy(f.snow.begin(), f.snow.end(), v.begin() + 112);
-    bool const by_kind{s.clouds_by_kind and p.kind != atmosphere_kind_e::unknown};
-    if(not by_kind)
+    v[89] = atmosphere_weather_shift * std::clamp(s.clouds_weather, 0.f, 2.f);
+    float const blend = f.scan_weight * f.scan_weight * (3.f - 2.f * f.scan_weight);
+    bool const measured{f.scan.matches(p.radius) && f.scan.optics.molar > 0.};
+    bool const known_kind{p.kind != atmosphere_kind_e::unknown};
+    bool const by_kind{s.clouds_by_kind && known_kind};
+    bool const scan_present = f.scan.matches(f.scan.radius) || f.scan.vacuum;
+    bool const optical_profile = scan_present || known_kind;
+    v[147] = f.game_atmosphere_shell ? 1.f : 0.f;
+    if(optical_profile || f.game_atmosphere_shell)
+      v[127] = std::clamp(s.atmosphere_scatter, 0.f, 1.f);
+    if(optical_profile && v[127] > 0.f)
+      {
+      double const radius = scan_present ? f.scan.radius : p.radius;
+      auto const native_kind = std::abs(p.radius - radius) >= 4. ? atmosphere_kind_e::unknown :
+        f.scan.matches(p.radius) && f.scan.journal_kind != atmosphere_kind_e::unknown ? f.native_optical_kind : p.kind;
+      auto const kind = f.scan.journal_kind == atmosphere_kind_e::unknown ? native_kind : f.scan.journal_kind;
+      auto const prior = cache ? cache->prior.get(native_kind, radius, {}) : scattering_profile(native_kind, radius, {});
+      auto const profile = cache ? cache->measured.get(kind, radius, f.scan) : scattering_profile(kind, radius, f.scan);
+      float const fade = f.scan.vacuum ? 1.f : scan_present ? blend : 0.f;
+      v[133] = std::lerp(prior.dust_fraction, profile.dust_fraction, fade);
+      for(std::size_t c = 0; c < 3; ++c)
+        {
+        v[136u+c] = std::lerp(prior.rayleigh[c], profile.rayleigh[c], fade);
+        v[140u+c] = std::lerp(prior.absorption[c], profile.absorption[c], fade);
+        v[144u+c] = std::lerp(prior.aerosol[c], profile.aerosol[c], fade);
+        }
+      v[139] = profile.oxygen * fade;
+      v[143] = std::lerp(prior.violet, profile.violet, fade);
+      v[148] = static_cast<float>(radius);
+      v[149] = std::lerp(prior.height_ratio, profile.height_ratio, fade);
+      }
+    if(known_kind || measured)
+      {
+      v[33] = p.radius;
+      v[132] = std::lerp(atmospheric_height_ratio(p.kind, p.radius),
+                         atmospheric_height_ratio(p.kind, p.radius, f.scan), blend);
+      v[134] = 1.f;
+      if(f.scan.matches(p.radius))
+        {
+        double const molar = measured ? f.scan.optics.molar :
+          atmosphere_physics_table[static_cast<std::size_t>(p.kind)-1u].molar * 0.001;
+        double const density = f.scan.pressure * molar / (8.314462618 * f.scan.kelvin);
+        v[134] = std::lerp(1.f, static_cast<float>(std::clamp(density / 0.09, 0.001, 4.)), blend);
+        }
+      }
+    if(!by_kind)
       return report;
 
-    v[132] = atmospheric_height_ratio(p.kind, p.radius, f.scan);
-    v[133] = 1.f; // normalized mass column
-    v[134] = 1.f; // normalized surface density
     v[135] = 1.f; // lower cloud cover multiplier
     if(f.scan.matches(p.radius))
       {
-      auto const & gas{atmosphere_physics_table[static_cast<std::size_t>(p.kind)-1u]};
-      double const density{f.scan.pressure * (gas.molar * 0.001) / (8.314462618 * f.scan.kelvin)};
-      v[133] = static_cast<float>(std::clamp(f.scan.pressure / f.scan.gravity / 2400., 0.05, 2.5));
-      v[134] = static_cast<float>(std::clamp(density / 0.09, 0.001, 4.));
       double const saturation{co2_vapour_pressure(f.scan.kelvin)};
       // Surface saturation is a weak prior, not a forecast of higher-level cloud.
       if(f.scan.pure_co2 && p.kind == atmosphere_kind_e::carbon_dioxide && saturation > 0.)
@@ -171,10 +253,10 @@ namespace edworld
     // 33..42: the planet whose kind is known and its clouds
     atmosphere_clouds_t const c{atmosphere_clouds_tinted(atmosphere_clouds(p.kind, s.clouds_physics_intensity), s.clouds_tint)};
     v[33] = p.radius;
-    v[34] = p.kind_weight;
+    v[34] = p.kind_weight * p.kind_weight * (3.f - 2.f * p.kind_weight);
     v[35] = c.bottom;
     v[36] = c.top;
-    v[37] = c.cover * v[135];
+    v[37] = c.cover * std::lerp(1.f, v[135], blend);
     v[38] = c.opacity * start.clouds_opacity;
     v[39] = c.detail * start.clouds_detail;
     v[40] = c.tint[0];
@@ -186,7 +268,8 @@ namespace edworld
     report.rossby = rossby_ratio(p.kind, p.radius, p.day_s);
     if(s.clouds_cyclones and p.day_s > 0.f)
       {
-      report.storms = cyclones_of(report.rossby, static_cast<std::uint64_t>(std::llround(p.radius)), p.spin);
+      report.storms = cache ? cache->cyclone_profile(p.radius, report.rossby, p.spin) :
+                              cyclones_of(report.rossby, static_cast<std::uint64_t>(std::llround(p.radius)), p.spin);
       for(std::uint32_t i{}; i != report.storms.count; ++i)
         {
         v[44u + i * 4u] = report.storms.at[i].x;
@@ -206,11 +289,10 @@ namespace edworld
       v[87] = l.detail_m;
       v[88] = l.lean;
       }
-    v[89] = atmosphere_weather_shift * std::clamp(s.clouds_weather, 0.f, 2.f);
     v[90] = report.rossby;
 
     // 92..111: the aurora, over the clouds' top as the storms raise it (twice the layer on a planet with storms, C17)
-    float const tower{v[84] > 0.f ? 2.f : 1.f};
+    float const tower{v[84] > 0.f ? 1.f + p.day_fade * p.day_fade * (3.f - 2.f * p.day_fade) : 1.f};
     if(s.aurora)
       {
       std::uint64_t const seed{static_cast<std::uint64_t>(std::llround(p.radius))};
@@ -254,8 +336,58 @@ namespace edworld
     // the storms tower to twice the layer's height (v1.4s): the kind's top raised, the tower told to the shader
     if(v[84] > 0.f)
       {
-      v[36] = v[35] + (v[36] - v[35]) * 2.f;
-      v[85] = 2.f;
+      v[36] = v[35] + (v[36] - v[35]) * tower;
+      v[85] = tower;
+      }
+    v[151] = 0.35f * (v[36] - v[35]);
+    if(measured && f.scan.cloud_top_m > f.scan.cloud_base_m)
+      {
+      // Limit extreme low-gravity shells to the renderer's atmosphere envelope.
+      double scale = std::min(1. / p.radius, 0.19 / f.scan.cirrus_base_m);
+      float base = static_cast<float>(scale * f.scan.cloud_base_m);
+      float depth = std::max(0.000004f, static_cast<float>(scale * (f.scan.cloud_top_m - f.scan.cloud_base_m)));
+      float top = base + depth * tower;
+      float gap = std::max(0.1f * depth, static_cast<float>(scale * f.scan.cirrus_base_m) - top);
+      v[35] = std::lerp(v[35], base, blend);
+      v[36] = std::lerp(v[36], top, blend);
+      v[151] = std::lerp(v[151], gap, blend);
+      }
+    return report;
+    }
+
+  // Resolve the journal profile identically for the live draw and synthetic flights.
+  inline auto flight_clouds_values(settings_t const & start, settings_t const & s, clouds_planet_t & p,
+                                   clouds_frame_t f, std::array<float, clouds_value_count> & v,
+                                   clouds_solver_cache_t * cache = nullptr) -> clouds_report_t
+    {
+    if(!f.scan.matches(p.radius))
+      return clouds_values(start, s, p, f, v, cache);
+    auto const native = p;
+    f.native_optical_kind = native.kind;
+    bool const identified = f.scan.journal_kind != atmosphere_kind_e::unknown;
+    if(identified)
+      {
+      p.kind = f.scan.journal_kind;
+      p.kind_weight = native.kind == atmosphere_kind_e::unknown ?
+                      f.scan_weight : std::max(native.kind_weight, f.scan_weight);
+      }
+    double const period = std::abs(f.scan.rotation_s);
+    if(period >= 60. && period <= 1e9)
+      {
+      p.day_s = static_cast<float>(period);
+      p.day_fade = f.scan_weight;
+      p.spin = f.scan.rotation_s > 0. ? -1.f : 1.f;
+      }
+    auto const report = clouds_values(start, s, p, f, v, cache);
+    if(f.scan_weight < 1.f && native.kind != atmosphere_kind_e::unknown && p.kind != native.kind)
+      {
+      // Interpolate continuous deck parameters only. Storm counts and IDs are discrete.
+      std::array<float, clouds_value_count> before{};
+      f.scan = {};
+      clouds_values(start, s, native, f, before);
+      float const w = f.scan_weight * f.scan_weight * (3.f - 2.f * f.scan_weight);
+      for(auto i : {35,36,37,38,39,40,41,42,86,87,88,132,151})
+        v[i] = std::lerp(before[i], v[i], w);
       }
     return report;
     }

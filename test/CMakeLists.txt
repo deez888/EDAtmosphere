@@ -47,6 +47,10 @@ target_link_libraries(render_test PRIVATE d3d11 dxgi dxguid windowscodecs ole32 
 set_target_properties(render_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${test_gen}")
 add_dependencies(render_test edworld_eht)
 
+add_executable(settings_menu_test settings_menu_test.cc ../src/settings_menu.cc)
+target_link_libraries(settings_menu_test PRIVATE edworld_imgui edplugin_common::edplugin_common simple_enum::simple_enum d3d11 user32)
+set_target_properties(settings_menu_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${test_gen}")
+
 add_library(fake_next SHARED fake_next.cc)
 target_compile_definitions(fake_next PRIVATE WIN32_LEAN_AND_MEAN)
 edplugin_common_warnings(fake_next)

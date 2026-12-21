@@ -1,9 +1,17 @@
 @echo off
 setlocal
 set "ROOT=%~dp0.."
-set "VS=C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\Common7\Tools\VsDevCmd.bat"
+set "VS=%EDATM_VSDEVCMD%"
+if not defined VS (
+  rem Locate Build Tools, Community, Professional or Enterprise on the host.
+  for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find Common7\Tools\VsDevCmd.bat`) do set "VS=%%i"
+)
+if not defined VS (
+  echo Visual Studio C++ x64 tools not found. Set EDATM_VSDEVCMD to VsDevCmd.bat.
+  exit /b 1
+)
 if not exist "%VS%" (
-  echo Set VS to the path of VsDevCmd.bat for your Visual Studio installation.
+  echo Cannot find VsDevCmd.bat. Check EDATM_VSDEVCMD.
   exit /b 1
 )
 call "%VS%" -arch=x64 -host_arch=x64 >nul

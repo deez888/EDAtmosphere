@@ -54,6 +54,13 @@ namespace edworld
     /// 16:9, a corner of its middle 16:9 part, where the game lays its HUD): 1 top left, 2 top right, 3 bottom right,
     /// 4 bottom left; 0 = none
     std::uint32_t build_info{3};
+    bool atmosphere_enabled{true};
+    std::uint32_t menu_key{10};   // function key number, F1 through F12
+    std::uint32_t quality_preset{2};
+    bool lower_clouds{true};
+    bool clouds_half_resolution{true};
+    bool snow_haze{true};
+    bool snow_crystals{true};
     ///\brief vertex shaders whose draws are panels: the cockpit holo panel family, its "GUI effects off" twin, and
     /// the one the game switches the same panels to near a war settlement (surface at PS t1; seen 2026-10-05)
     std::vector<std::uint64_t> watch_vs{panel_family_vs, panel_plain_vs, panel_settlement_vs};
@@ -192,14 +199,14 @@ namespace edworld
     std::uint32_t clouds_debug{0};
     ///\brief (PoC) 1 = the clouds with depth fade with the game's own atmosphere's shell, 0 = never: on the way in they
     /// faded out for a moment where the game changes the planet's detail (2026-11-08, about 8.3 Mm from a planet)
-    std::uint32_t clouds_game_fade{1};
+    std::uint32_t clouds_game_fade{0};
     ///\brief (PoC) no clouds while the planet is smaller on the screen than this many pixels across, all of them from the
     /// next; a blend between. A planet of a few dozen pixels showed only lumps standing out of its edge (2026-11-08)
     float clouds_hide_below_px{20.f};
     float clouds_full_from_px{80.f};
     ///\brief (PoC) the most steps a ray takes: through the layer's edge, seen edge on, the way is long and a fixed count of
     /// steps jumped over the lumps, which flickered there as the ship moved (2026-11-08); the steps follow the way's length
-    float clouds_max_steps{64.f};
+    float clouds_max_steps{96.f};
     ///\brief (PoC) the clouds at the planet's edge: the layer stands out of the edge as thin as these pixels when the planet
     /// is small, its lumps there a pixel or two of the half size picture each, which flickered as the ship moved
     /// (2026-11-08) while the disc's middle stayed still. None out of the edge while the layer is thinner on the screen
@@ -443,6 +450,10 @@ namespace edworld
   /// handed down to what reads them; valid to the next take. On the render thread only, under the hooks
   [[nodiscard]]
   auto acquire_settings() noexcept -> settings_t const &;
+  auto atmosphere_enabled() noexcept -> bool;
+  auto settings_menu_key() noexcept -> std::uint32_t;
+  auto apply_menu_settings(settings_t const & settings) -> void;
+  auto save_menu_settings(settings_t const & settings) noexcept -> bool;
   ///\brief the start-only settings, from any thread, once settings_ready(); their live fields keep their start values
   auto start_fields() noexcept -> settings_t const &;
   ///\brief the generation of the live settings acquire_settings() took last (one more at each publication by

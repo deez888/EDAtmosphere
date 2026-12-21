@@ -12,3 +12,6 @@ try {
     & .\test_app.exe
     if ($LASTEXITCODE) {throw "Smoke test failed ($LASTEXITCODE)"}
 } finally {Pop-Location}
+
+& (Join-Path $root 'build/native/test/settings_menu_test.exe')
+if ($LASTEXITCODE) {throw "Settings menu render test failed ($LASTEXITCODE)"}

@@ -3,6 +3,7 @@
 // foreign_make_device makes a device through it, as the game's call through EDHM would (tools/test.sh, EDWORLD_TEST_PASSER).
 #include <windows.h>
 
+#include "test_driver.h"
 #include <d3d11.h>
 
 using create_device_fn = HRESULT(WINAPI *)(
@@ -22,7 +23,7 @@ extern "C" HRESULT WINAPI fake_migoto_D3D11CreateDevice(
 extern "C" __declspec(dllexport) HRESULT foreign_make_device()
   {
   ID3D11Device * device{};
-  HRESULT const hr{fake_migoto_D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION,
+  HRESULT const hr{fake_migoto_D3D11CreateDevice(nullptr, test_driver(), nullptr, 0, nullptr, 0, D3D11_SDK_VERSION,
                                                  &device, nullptr, nullptr)};
   if(device)
     device->Release();

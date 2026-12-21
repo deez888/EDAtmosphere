@@ -26,6 +26,7 @@
 #include "panel_patch.h"
 #include "d3d11_enum_names.h"
 #include "own_draw.h"
+#include "settings_menu.h"
 #include "runtime.h"
 #include "snow.h"
 #include "shader_catalog.h"
@@ -1138,7 +1139,6 @@ namespace edworld
     atmosphere_planets_t atmo_planets{};
     // the kind told to the clouds and the planet it is of (its radius in metres), since when (GetTickCount64): the
     // clouds take it in over atmo_kind_fade_ms. Written when the copies are read back, read at the clouds' draw
-    std::atomic<float> atmo_kind_radius{};
     std::atomic<std::uint8_t> atmo_kind{};
     std::atomic<bool> atmo_kind_volcanic{};  ///< neon's second table: a neon atmosphere over volcanism
     std::atomic<bool> atmo_kind_cold{};      ///< ammonia's second table: a cold, oversaturated ammonia atmosphere
@@ -1347,7 +1347,8 @@ namespace edworld
     auto atmo_snow_values(settings_t const & live, float * v) noexcept -> void
       {
       std::fill(v, v + 12, 0.f);
-      if(not live.snow)
+      unsigned const selected = snow_parts_for(live);
+      if(selected == 0u)
         {
         snow_walk.have = false;
         return;
@@ -1367,14 +1368,14 @@ namespace edworld
       v[2] = snow_fall_speed(gravity, snow.air_density);
       // a clock finer than the tick's 16 ms: at 300 m/s a tick is 5 m of the eye's way
       double const now{std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count()};
-      v[9] = snow_parts_all;
+      v[9] = static_cast<float>(selected);
       if(live.snow_bench)
         {
         if(snow_bench_from < 0.0)
           snow_bench_from = now;
         auto const seconds{static_cast<std::uint64_t>(now - snow_bench_from)};
         snow_bench_step_t const step{snow_bench_step(seconds)};
-        v[9] = step.parts;
+        v[9] = static_cast<float>(static_cast<unsigned>(step.parts) & selected);
         int const index{static_cast<int>(seconds / 10u)};
         if(index != snow_bench_logged)
           {
@@ -2735,12 +2736,19 @@ namespace edworld
     // composite to the back buffer is one); SEH as around the observation
     auto guarded_build_info(ID3D11DeviceContext * ctx) noexcept -> void
       {
+      if(ctx != immediate.load(std::memory_order_relaxed) or build_info_guard.broken())
+        return;
       bool const refused{chain_refusal()[0] != '\0'};
-      if(start_fields().build_info == 0 or ctx != immediate.load(std::memory_order_relaxed) or (hooks_off() and not refused)
-         or build_info_guard.broken())
+      if(hooks_off() and not refused)
+        return;
+      bool const menu = !refused && poll_settings_menu();
+      bool const info = start_fields().build_info != 0 && (atmosphere_enabled() || refused);
+      // The settings watch still runs in space and when the master switch is off.
+      if(!refused) refresh_live_settings();
+      if(!menu && !info)
         return;
       ++own_depth;
-      (void)build_info_guard.run([&] { build_info_after(ctx, device); },
+      (void)build_info_guard.run([&] { build_info_after(ctx, device, menu, info); },
                                  [](edplugin_common::fault_t const &) noexcept { creating_own = false; });
       --own_depth;
       }
@@ -4992,7 +5000,6 @@ namespace edworld
       ID3D11DepthStencilState * volume_depth_state{};
       ID3D11Buffer * volume_params{};
       // the volume's parameters, the wind's seconds among them, written again for each draw
-      float volume_values[clouds_value_count]{};
       std::uint64_t draws_made{};  ///< the volume's draws, for clouds_noise_time 2 without edupscale's jitter
       ULONGLONG wind_start{};
       ID3D11Texture2D * depth_copy{};
@@ -5267,7 +5274,6 @@ namespace edworld
         start_fields().clouds_wind_low / 3.6f, start_fields().clouds_wind_high / 3.6f, 1.f, 0.f,
         0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f
       };  // the rest, 44..127, zero
-      std::memcpy(clouds.volume_values, values, sizeof values);
       clouds.wind_start = GetTickCount64();
       D3D11_BUFFER_DESC desc{};
       desc.ByteWidth = sizeof values;
@@ -5290,25 +5296,12 @@ namespace edworld
 
     ///\brief the half target for a picture of the size of the bound target, made again when that size changes;
     /// false when there is none, and the clouds are drawn at full size
-    auto make_half(ID3D11Device * device, ID3D11RenderTargetView * picture) noexcept -> bool
+    auto make_half(ID3D11DeviceContext * ctx, std::pair<UINT, UINT> picture) noexcept -> bool
       {
-      if(clouds.half_failed or not device or not picture)
+      if(clouds.half_failed || !picture.first || !picture.second)
         return false;
-      ID3D11Resource * resource{};
-      picture->GetResource(&resource);
-      ID3D11Texture2D * texture{};
-      if(resource)
-        {
-        resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void **>(&texture));
-        resource->Release();
-        }
-      if(not texture)
-        return false;
-      D3D11_TEXTURE2D_DESC d{};
-      texture->GetDesc(&d);
-      texture->Release();
-      UINT const width{(d.Width + 1u) / 2u};
-      UINT const height{(d.Height + 1u) / 2u};
+      UINT const width{(picture.first + 1u) / 2u};
+      UINT const height{(picture.second + 1u) / 2u};
       if(clouds.half_target and clouds.half_width == width and clouds.half_height == height)
         return true;
       for(IUnknown ** held: std::initializer_list<IUnknown **>{
@@ -5329,13 +5322,18 @@ namespace edworld
       c.SampleDesc.Count = 1;
       c.Usage = D3D11_USAGE_DEFAULT;
       c.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+      ID3D11Device * device{};
+      ctx->GetDevice(&device);
+      if(!device)
+        return false;
       bool const ok{SUCCEEDED(device->CreateTexture2D(&c, nullptr, &clouds.half_target))
                     and SUCCEEDED(device->CreateRenderTargetView(clouds.half_target, nullptr, &clouds.half_rtv))
                     and SUCCEEDED(device->CreateShaderResourceView(clouds.half_target, nullptr, &clouds.half_srv))};
+      device->Release();
       clouds.half_width = width;
       clouds.half_height = height;
       clouds.half_failed = not ok;
-      log_line("clouds: half target {}x{} for a picture of {}x{} {}", width, height, d.Width, d.Height,
+      log_line("clouds: half target {}x{} for a picture of {}x{} {}", width, height, picture.first, picture.second,
                ok ? "made" : "could not be made, the clouds are drawn at full size");
       return ok;
       }
@@ -5457,8 +5455,6 @@ namespace edworld
       D3D11_VIEWPORT game_ports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE]{};
       UINT game_port_count{D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE};
       ctx->RSGetViewports(&game_port_count, game_ports);
-      ID3D11Device * device{};
-      ctx->GetDevice(&device);
       // at half size only over a picture of the depth's size: clouds_up.hlsl reads the depth at the picture's pixels
       auto const picture_size{view_size(game_rtv[0])}, depth_size{view_size(game_dsv)};
       if(picture_size != depth_size and not clouds.told_full_size)
@@ -5467,13 +5463,12 @@ namespace edworld
         log_line("clouds: at full size while the picture {}x{} and the depth {}x{} differ", picture_size.first, picture_size.second,
                  depth_size.first, depth_size.second);
         }
-      bool const half{game_port_count != 0u and picture_size == depth_size and make_half(device, game_rtv[0])};
-      if(device)
-        device->Release();
+      bool const half{live.clouds_half_resolution and game_port_count != 0u and picture_size == depth_size and make_half(ctx, picture_size)};
 
       // the buffer from the settings, the planet as read and the frame (clouds_values.h, the render test's too)
       clouds_frame_t now{};
-      double const seconds{static_cast<double>(GetTickCount64() - clouds.wind_start) / 1000.};
+      auto const tick = GetTickCount64();
+      double const seconds{static_cast<double>(tick - clouds.wind_start) / 1000.};
       now.seconds = static_cast<float>(seconds);
       now.flicker_s = seconds;
       now.pixel = half ? 2.f : 1.f;
@@ -5482,19 +5477,38 @@ namespace edworld
       static entry_filter_t entry{};
       flight_t const fix{flight()};
       now.scan = fix.scan;
+      if(fix.scan_since_ms)
+        now.scan_weight = std::min(1.f, static_cast<float>(tick - fix.scan_since_ms) / 1800.f);
+      now.game_atmosphere_shell = true;
       if(live.entry_glow > 0.f)
-        now.entry = entry.update(fix, GetTickCount64());
+        now.entry = entry.update(fix, tick);
       else
         entry = {};
       now.entry_radius = static_cast<float>(fix.planet_radius);
       std::uint32_t const noise_time{live.clouds_noise_time};
       now.noise_shift = noise_time == 0u ? 0.f : clouds_noise_shift(noise_time, edupscale_jitter_frame(), ++clouds.draws_made);
       atmo_snow_values(live, now.snow.data());
-      clouds_planet_t const planet{atmo_clouds_planet()};
+      clouds_planet_t planet{atmo_clouds_planet()};
       std::array<float, clouds_value_count> values{};
-      atmo_report_changes(live, planet, clouds_values(start_fields(), live, planet, now, values));
-      std::copy(values.begin(), values.end(), clouds.volume_values);
-      ctx->UpdateSubresource(clouds.volume_params, 0, nullptr, clouds.volume_values, 0, 0);
+      thread_local clouds_solver_cache_t profile_cache{};
+      auto const report = flight_clouds_values(start_fields(), live, planet, now, values, &profile_cache);
+      // Settings may change by a large amount on one frame. Approach only
+      // the sampling controls, leaving the field and effect switches intact.
+      static ULONGLONG sampled_at{};
+      static std::array<float, 4> sampled{};
+      constexpr std::array<unsigned, 4> quality_slots{4u, 12u, 21u, 28u};
+      auto const elapsed = tick - sampled_at;
+      sampled_at = tick;
+      float const blend = elapsed > 500u ? 1.f : 1.f - std::exp(-static_cast<float>(elapsed) / 85.f);
+      for(std::size_t i{}; i < sampled.size(); ++i)
+        {
+        float & current = values[quality_slots[i]];
+        sampled[i] = std::lerp(sampled[i], current, blend);
+        if(std::abs(sampled[i] - current) < 0.001f) sampled[i] = current;
+        current = sampled[i];
+        }
+      atmo_report_changes(live, planet, report);
+      ctx->UpdateSubresource(clouds.volume_params, 0, nullptr, values.data(), 0, 0);
       if(half)
         {
         float const clear[4]{};
@@ -5580,7 +5594,8 @@ namespace edworld
       UINT start_instance
     ) noexcept -> void
       {
-      if(not make_clouds(ctx))
+      auto const passes = atmosphere_pass(live);
+      if(!passes || not make_clouds(ctx))
         return;
       // only where the clouds fit the game's targets (fits.h): elsewhere the game draws its shell as without edworld
       if(misfit_e const fit{misfit_of(own_draw_now(ctx))}; fit != misfit_e::none)
@@ -5648,18 +5663,17 @@ namespace edworld
           dsv->Release();
         }
 
-      refresh_live_settings();
       // the game draws the shell into a small target too, for its reflections: the volume is for the picture itself
       D3D11_VIEWPORT port{};
       UINT ports{1u};
       ctx->RSGetViewports(&ports, &port);
-      bool const volume_wanted{object and frame and start_fields().clouds_volume and port.Width >= 1024.f and make_volume(ctx)};
+      bool const volume_wanted{object and frame and passes.volume and port.Width >= 1024.f and make_volume(ctx)};
       clouds_timing_t::slot_t * timing{volume_wanted ? start_clouds_timing(ctx) : nullptr};
       bool const volume{volume_wanted and copy_depth(ctx)};
       if(volume)
         draw_volume(ctx, live, object_b, frame_b, index_count, instance_count, start_index, base_vertex, start_instance);
       stop_clouds_timing(ctx, timing);
-      if(not volume and object and frame)
+      if(not volume and passes.flat and object and frame)
         {
         orig_vs_set_shader(ctx, clouds.vs, nullptr, 0);
         ctx->PSSetShader(clouds.ps, nullptr, 0);
@@ -5721,6 +5735,11 @@ namespace edworld
           note_full_other(self);
         return orig_draw_indexed(self, index_count, start_index, base_vertex);
         }
+      if(!atmosphere_enabled())
+        {
+        orig_draw_indexed(self, index_count, start_index, base_vertex);
+        return;
+        }
       mark_draw_thread(self);
       context_called(1, self);
       context_look_due(self);  // D5, before this draw's work
@@ -5771,6 +5790,12 @@ namespace edworld
           note_full_other(self);
         return orig_draw(self, vertex_count, start_vertex);
         }
+      if(!atmosphere_enabled())
+        {
+        orig_draw(self, vertex_count, start_vertex);
+        guarded_build_info(self);
+        return;
+        }
       mark_draw_thread(self);
       context_called(2, self);
       context_look_due(self);  // D5, before this draw's work
@@ -5817,6 +5842,11 @@ namespace edworld
           note_full_other(self);
         return orig_draw_indexed_instanced(self, index_count, instance_count, start_index, base_vertex, start_instance);
         }
+      if(!atmosphere_enabled())
+        {
+        orig_draw_indexed_instanced(self, index_count, instance_count, start_index, base_vertex, start_instance);
+        return;
+        }
       mark_draw_thread(self);
       context_called(3, self);
       context_look_due(self);  // D5, before this draw's work
@@ -5857,9 +5887,9 @@ namespace edworld
       if(self == immediate.load(std::memory_order_relaxed) and current_shell and not hooks_off())
         {
         settings_t const & live{acquire_settings()};
-        if(atmo_period_s(live))
+        if(atmosphere_pass(live) && atmo_period_s(live))
           guarded_atmo(self, live);
-        if(start_fields().clouds and not hooks_off())
+        if(atmosphere_pass(live) and not hooks_off())
           guarded_clouds(self, live, index_count, instance_count, start_index, base_vertex, start_instance);
         }
       if(self == immediate.load(std::memory_order_relaxed) and full_after_draw)
@@ -5885,6 +5915,12 @@ namespace edworld
         if(full_armed.load(std::memory_order_relaxed))
           note_full_other(self);
         return orig_draw_instanced(self, vertex_count, instance_count, start_vertex, start_instance);
+        }
+      if(!atmosphere_enabled())
+        {
+        orig_draw_instanced(self, vertex_count, instance_count, start_vertex, start_instance);
+        guarded_build_info(self);
+        return;
         }
       mark_draw_thread(self);
       context_called(4, self);

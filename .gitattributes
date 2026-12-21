@@ -4,3 +4,8 @@ test/data/ini/*.txt -text
 
 *.bundle -text
 /vendor/CPM_0.40.5.cmake -text
+
+*.jpg binary
+*.png binary
+*.ttf binary
+*.zip binary

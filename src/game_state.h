@@ -4,11 +4,14 @@
 #include "faction_list.h"
 #include "planet_scan.h"
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 
 namespace edworld
   {
+  inline std::atomic<float> atmo_kind_radius{}; // nearest rendered atmosphere, metres
+
   enum struct allegiance_e : std::uint8_t
     {
     unknown,
@@ -48,6 +51,7 @@ namespace edworld
     ///\brief metres a second, + climbing, from the last two fixes that differed (by the host's clock); NaN until there are two
     double vertical_speed;
     planet_scan_t scan{};
+    std::uint64_t scan_since_ms{};
     ///\brief the destination's body (Destination.Body; 0 = none or the system) and its name as Status.json gives it
     std::uint32_t destination_body;
     char destination_name[64];

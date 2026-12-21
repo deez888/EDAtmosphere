@@ -2,6 +2,7 @@
 // cb0 rows 4..7) and one other draw, through edworld's d3d11.dll, then checks what edworld published.
 // Exit code 0 = pass. Run from a directory holding test_app.exe and edworld's d3d11.dll (native override).
 // Built once per variant: EDWORLD_EHT = the edworld_eht build (EHT's target read, panels published).
+#include "test_driver.h"
 #include <windows.h>
 
 #include <d3d11_1.h>
@@ -28,6 +29,8 @@
 #include "../src/fits.h"
 #include "../src/blue_noise.h"
 #include "../src/clouds_values.h"
+#include "../src/settings_menu.h"
+#include <edplugin_common/ini/ini_table.h>
 #include "../src/entry_effect.h"
 #include "../src/galmap.h"
 #include "../src/gate_math.h"
@@ -808,6 +811,7 @@ namespace
     settings_t live{};
     live.clouds_bottom = 10.f;  // a start-only field: not to be taken from live
     live.clouds_steps = 200.f;
+    live.clouds_detail_range = 125000.f;
     live.clouds_near_from = 0.3f;
     live.clouds_near_to = 0.6f;
     live.clouds_far_steps = 20.f;
@@ -828,7 +832,6 @@ namespace
     merged.clouds_top = start.clouds_top;
     merged.clouds_cover = start.clouds_cover;
     merged.clouds_light = start.clouds_light;
-    merged.clouds_steps = start.clouds_steps;
     merged.clouds_density = start.clouds_density;
     merged.clouds_opacity = start.clouds_opacity;
     merged.clouds_top_gain = start.clouds_top_gain;
@@ -836,7 +839,6 @@ namespace
     merged.clouds_under_gain = start.clouds_under_gain;
     merged.clouds_detail = start.clouds_detail;
     merged.clouds_detail_size = start.clouds_detail_size;
-    merged.clouds_detail_range = start.clouds_detail_range;
     merged.clouds_detail_edge = start.clouds_detail_edge;
     merged.clouds_detail_gap = start.clouds_detail_gap;
     merged.clouds_wind_low = start.clouds_wind_low;
@@ -1258,6 +1260,78 @@ namespace
 int main()
   {
   {
+    using namespace edworld;
+    menu_visibility_t menu;
+    menu.update(false, true);
+    menu.update(true, true);
+    check(!menu.open, "menu: held background key does not open the overlay on focus");
+    menu.update(true, false);
+    menu.update(true, true);
+    check(menu.open, "menu: hotkey opens the overlay");
+    menu.update(true, true);
+    check(menu.open, "menu: holding the hotkey does not toggle the overlay");
+    menu.update(true, false);
+    menu.update(true, true);
+    check(!menu.open, "menu: second hotkey press closes the overlay");
+
+    settings_t s{};
+    check(s.menu_key == 10 && active_quality(s) == 2, "menu: F10 and High are defaults");
+    auto const bottom = s.clouds_bottom, top = s.clouds_top, shape = s.clouds_detail;
+    bool presets = true;
+    for(std::uint32_t i{}; i < custom_quality; ++i)
+      {
+      select_quality(s, i);
+      presets &= active_quality(s) == i && s.clouds_bottom == bottom && s.clouds_top == top && s.clouds_detail == shape;
+      }
+    ++s.clouds_steps;
+    check(presets && active_quality(s) == custom_quality, "menu: four presets retain cloud geometry and edited quality is Custom");
+    s.lower_clouds = false;
+    s.upper_clouds = 0.f;
+    s.atmosphere_scatter = 0.f;
+    s.entry_glow = 0.f;
+    s.aurora = 0;
+    s.snow = 0;
+    check(!atmosphere_pass(s), "menu: all effects off bypasses volume and flat passes");
+    s.upper_clouds = 1.f;
+    check(atmosphere_pass(s).volume && !atmosphere_pass(s).flat, "menu: cirrus requests volume without lower-layer fallback");
+    for(unsigned i{}; i < 128u; ++i)
+      {
+      s.atmosphere_enabled = false;
+      presets &= !atmosphere_pass(s);
+      s.atmosphere_enabled = true;
+      presets &= atmosphere_pass(s).volume && active_quality(s) == custom_quality;
+      }
+    check(presets, "menu: 128 master toggles preserve settings and gate both passes");
+    s.snow = 1;
+    s.snow_crystals = false;
+    check(snow_parts_for(s) == 2, "menu: snow haze without crystals");
+    s.snow_crystals = true;
+    s.snow_haze = false;
+    check(snow_parts_for(s) == 1, "menu: crystals without snow haze");
+
+    using kv = std::pair<std::string_view, std::string>;
+    std::array const fields{kv{"atmosphere_enabled", "0"}, kv{"quality_preset", "3"}, kv{"clouds_steps", "40"}};
+    std::string_view const source = "\xEF\xBB\xBF; notes\r\nclouds_steps = 24 ; budget\r\nunknown = 31\r\nclouds_steps = 32\r\nnext = chain.dll";
+    std::string_view const expected = "\xEF\xBB\xBF; notes\r\nclouds_steps = 40 ; budget\r\nunknown = 31\r\nclouds_steps = 40\r\n"
+                                      "next = chain.dll\r\natmosphere_enabled = 0\r\nquality_preset = 3\r\n";
+    auto const updated = update_menu_ini(source, fields);
+    check(updated == expected && update_menu_ini(updated, fields) == updated,
+          "menu: INI preserves BOM, comments, unknown settings and loader configuration");
+    using namespace edplugin_common;
+    constexpr ini_setting_t<settings_t> menu_rows[]{
+      {"atmosphere_enabled", &settings_t::atmosphere_enabled, 0, setting_read_e::live, "0, 1", ""},
+      {"quality_preset", &settings_t::quality_preset, 0, setting_read_e::live, "0..4", ""},
+      {"clouds_steps", &settings_t::clouds_steps, 0, setting_read_e::live, "1..256", ""}
+    };
+    settings_t restored{};
+    ini_read_t read;
+    ini_told_t told;
+    read_ini_text(updated, ini_table_t<settings_t>{menu_rows}, restored, read, told);
+    check(!restored.atmosphere_enabled && restored.quality_preset == 3 && restored.clouds_steps == 40.f,
+          "menu: the runtime INI parser restores the saved settings");
+
+  }
+  {
   check(std::fabs(edworld::gas_scale_height(288, 0.02897, 9.81) - 8427.0) < 10.0, "Earth-like scale height in metres");
   check(edworld::gas_scale_height(288, 0, 9.81) == 0, "invalid gas scale height rejected");
   constexpr std::string_view scan_line{R"({"event":"Scan","BodyName":"test b","AtmosphereType":"CarbonDioxide","AtmosphereComposition":[{"Name":"CarbonDioxide","Percent":100}],"Radius":1079012.625,"SurfaceGravity":1.246973,"SurfaceTemperature":181.729492,"SurfacePressure":3026.60083})"};
@@ -1265,6 +1339,33 @@ int main()
   check(scan.pure_co2 && std::abs(edworld::atmospheric_height_ratio(edworld::atmosphere_kind_e::carbon_dioxide, scan.radius, scan)*scan.radius - 27540.) < 20., "scan and CO2 scale height");
   check(!edworld::parse_planet_scan(scan_line,"test",1079013).radius && !edworld::parse_planet_scan(scan_line,"test b",12345).radius, "wrong body or radius ignored");
   check(edworld::co2_vapour_pressure(150.) == 0. && std::abs(edworld::co2_vapour_pressure(194.7)-101325.) < 2000., "NIST CO2 range and sublimation point");
+  auto low_pressure = scan;
+  low_pressure.pressure *= 1e-5;
+  auto const full = edworld::scattering_profile(scan.journal_kind, scan.radius, scan);
+  auto const low = edworld::scattering_profile(scan.journal_kind, scan.radius, low_pressure);
+  check(std::abs(low.rayleigh[1] / full.rayleigh[1] - 1e-5) < 1e-10 &&
+        full.rayleigh[2] > full.rayleigh[1] && full.rayleigh[1] > full.rayleigh[0] &&
+        low.height_ratio == full.height_ratio, "Rayleigh optical depth scales with column and wavelength");
+  auto hot = scan;
+  hot.kelvin *= 1.5;
+  auto const expanded = edworld::scattering_profile(scan.journal_kind, scan.radius, hot);
+  check(std::abs(expanded.height_ratio / full.height_ratio - 1.5f) < 1e-5f &&
+        expanded.rayleigh == full.rayleigh, "temperature expands the atmosphere at fixed column mass");
+  auto const vacuum = edworld::parse_planet_scan(
+    R"({"event":"Scan","BodyName":"test b","AtmosphereType":"CarbonDioxide","Radius":1079012.625,"SurfacePressure":0})",
+    "test b", scan.radius);
+  check(vacuum.vacuum && edworld::scattering_profile(scan.journal_kind, scan.radius, vacuum).height_ratio == 0.f,
+        "an explicit zero pressure overrides the atmosphere type");
+  for(auto const & print : edworld::atmosphere_prints)
+    {
+    auto const prior = edworld::scattering_profile(print.kind, 3000000., {});
+    check(prior.rayleigh[1] > 0.f && std::isfinite(prior.height_ratio), print.name.data());
+    }
+  auto const mixed = edworld::parse_planet_scan(
+    R"({"event":"Scan","BodyName":"test b","Radius":1079012.625,"SurfaceGravity":2,"SurfaceTemperature":240,"SurfacePressure":5000,"AtmosphereComposition":[{"Name":"Nitrogen","Percent":75},{"Name":"Methane","Percent":25}]})",
+    "test b", scan.radius);
+  check(std::abs(mixed.optics.molar - (0.75 * 0.0280134 + 0.25 * 0.0160425)) < 1e-9 &&
+        std::abs(mixed.optics.absorption[0] - 8.4175) < 1e-8, "molecular cross sections and molar mass use the scanned mole fractions");
   edworld::flight_t f{};
   f.has_position = true;
   f.flags = 1ull << 24;
@@ -2080,11 +2181,11 @@ int main()
       return make and SUCCEEDED(make()) ? 0 : 3;
       }
     ID3D11Device * device{};
-    D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr);
+    D3D11CreateDevice(nullptr, test_driver(), nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, nullptr);
     // tools/test.sh: a second device of the game while the first lives, which edworld does not follow
     ID3D11Device * second{};
     if(GetEnvironmentVariableW(L"EDWORLD_TEST_SECOND_DEVICE", nullptr, 0))
-      D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &second, nullptr, nullptr);
+      D3D11CreateDevice(nullptr, test_driver(), nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &second, nullptr, nullptr);
     if(second)
       second->Release();
     // tools/test.sh: D5 on the game's context (edworld's look at its hooks, at most once a second in VSSetShader and the
@@ -2102,7 +2203,7 @@ int main()
       ID3D11Device * bare_dev{};
       ID3D11DeviceContext * bare_ctx{};
       if(system_create)
-        system_create(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &bare_dev, nullptr, &bare_ctx);
+        system_create(nullptr, test_driver(), nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &bare_dev, nullptr, &bare_ctx);
       if(not c or not bare_ctx)
         return 4;
       auto const look{[&]
@@ -2232,7 +2333,17 @@ int main()
   std::FILE * journal{_wfopen((dir + L"\\Journal.EDAtmosphere-test.log").c_str(), L"wb")};
   if(!journal) return 2;
   std::fputs(R"({"event":"Scan","BodyName":"test b","Radius":1079012.625,"SurfacePressure":3026.60083,"SurfaceGravity":1.246973,"SurfaceTemperature":181.729492})", journal);
+  std::fputs("\n", journal);
+  std::string filler(4095, ' ');
+  for(int row = 0; row < 260; ++row) std::fprintf(journal, "%s\n", filler.c_str());
   std::fclose(journal);
+  for(int index = 0; index < 34; ++index)
+    {
+    auto name = dir + L"\\Journal.Newer-" + std::to_wstring(index) + L".log";
+    auto newer = _wfopen(name.c_str(), L"wb");
+    if(!newer) return 2;
+    std::fclose(newer);
+    }
   // Keep synthetic status data inside the test directory. Never overwrite the player's game files.
   status_file = dir + L"\\Status.json";
   std::FILE * status{_wfopen(status_file.c_str(), L"wb")};
@@ -2246,7 +2357,7 @@ int main()
   ID3D11Device * dev{};
   ID3D11DeviceContext * ctx{};
   D3D_FEATURE_LEVEL level{};
-  HRESULT hr{D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &dev, &level, &ctx)};
+  HRESULT hr{D3D11CreateDevice(nullptr, test_driver(), nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &dev, &level, &ctx)};
   check(SUCCEEDED(hr), "D3D11CreateDevice through edworld");
   if(FAILED(hr))
     return 2;
@@ -2264,7 +2375,7 @@ int main()
     ID3D11Device * bare_dev{};
     ID3D11DeviceContext * bare_ctx{};
     if(system_create)
-      system_create(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &bare_dev, nullptr, &bare_ctx);
+      system_create(nullptr, test_driver(), nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &bare_dev, nullptr, &bare_ctx);
     auto const per_draw{[](ID3D11Device * d, ID3D11DeviceContext * c) -> double
                           {
                             ID3D11VertexShader * vs{};
@@ -2361,7 +2472,7 @@ int main()
   ID3D11Device * bare_dev{};
   ID3D11DeviceContext * bare_ctx{};
   if(system_create)
-    system_create(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &bare_dev, nullptr, &bare_ctx);
+    system_create(nullptr, test_driver(), nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &bare_dev, nullptr, &bare_ctx);
   void ** const runtime_table{bare_ctx ? *reinterpret_cast<void ***>(bare_ctx) : nullptr};
   check(runtime_table and *reinterpret_cast<void ***>(ctx) != runtime_table, "the game's context is on a table of edworld's own");
   check(runtime_table
@@ -2598,6 +2709,34 @@ int main()
   check(lit_under == 0, "nothing drawn on the surface under the panel (the list is a quad of its own)");
   ctx->Unmap(readback, 0);
 
+  // During an in-system FSD countdown, Status temporarily loses the surface fix.
+  // Restoring it should reuse the cached scan at its original blend weight.
+  auto const scan_reads = [&] {
+    auto const log = read_logs();
+    std::size_t count{};
+    for(auto at = log.find("clouds: journal scan R "); at != log.npos;
+        at = log.find("clouds: journal scan R ", at + 1))
+      ++count;
+    return count;
+    };
+  auto const before_supercruise = scan_reads();
+  {
+  std::FILE * status{_wfopen(status_file.c_str(), L"wb")};
+  if(!status) return 2;
+  std::fputs(R"({"event":"Status","Flags":1073741824,"Flags2":0})" "\r\n", status);
+  std::fclose(status);
+  }
+  Sleep(350);
+  {
+  std::FILE * status{_wfopen(status_file.c_str(), L"wb")};
+  if(!status) return 2;
+  std::fputs(R"({"event":"Status","Flags":16,"Flags2":0,"BodyName":"test b","PlanetRadius":1079012.625})" "\r\n", status);
+  std::fclose(status);
+  }
+  Sleep(350);
+  check(before_supercruise > 0 && scan_reads() == before_supercruise,
+        "supercruise countdown and entry preserve the cached atmosphere scan");
+
   // StartJump: Flags bit 30 (FSD jump) set while Flags2 bit 19 still is; the panel is gone, nothing may be drawn.
   {
   std::FILE * status{_wfopen(status_file.c_str(), L"wb")};
@@ -2621,10 +2760,12 @@ int main()
   {
   std::FILE * status{_wfopen(status_file.c_str(), L"wb")};
   std::fprintf(status, "{ \"timestamp\":\"2026-10-04T12:00:20Z\", \"event\":\"Status\", \"Flags\":16842760, \"Flags2\":524288, "
+                       "\"BodyName\":\"test b\", \"PlanetRadius\":1079012.625, "
                        "\"Destination\":{ \"System\":3932277478106, \"Body\":0, \"Name\":\"Shinrarta Dezhra\" } }\r\n");
   std::fclose(status);
   }
-  Sleep(300);
+  Sleep(350);
+  check(scan_reads() > before_supercruise, "hyperspace jump invalidates the cached atmosphere scan");
   // The panel hidden while the ship still aligns (Status.json still says charging): nothing of the game's under
   // the patch, so nothing of the patch may show.
   ctx->UpdateSubresource(surface, 0, nullptr, zeros.data(), 512 * 4, 0);

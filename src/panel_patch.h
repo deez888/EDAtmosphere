@@ -30,7 +30,7 @@ namespace edworld
   auto panel_pad_text(ID3D11DeviceContext * ctx, ID3D11Device * device, std::uint64_t frame) -> void;
   ///\brief called right after a game's non-indexed draw (settings: build_info): when it drew to a swap chain's back
   /// buffer, edworld's name and version go into the configured corner of the picture, once a frame
-  auto build_info_after(ID3D11DeviceContext * ctx, ID3D11Device * device) -> void;
+  auto build_info_after(ID3D11DeviceContext * ctx, ID3D11Device * device, bool menu, bool info) -> void;
   ///\brief edworld_eht: a model of `count` indices not in the registry was sampled - NEW MODEL under the right sphere for a
   /// while (render thread)
   auto sphere_note_new_model(std::uint32_t count) noexcept -> void;

@@ -160,7 +160,7 @@ namespace
     opened = true;
     std::wstring const log_dir{directory_from(edplugin_common::edloader_log_dir_variable)};
     edworld::log_open(log_dir, edworld::plugin_name);
-    edworld::log_line("{} {}, read-only d3d11 observer", wide(edworld::plugin_name), EDWORLD_VERSION);
+    edworld::log_line("{} {} ({}), read-only d3d11 observer", wide(edworld::plugin_name), EDATM_RELEASE_VERSION, EDWORLD_VERSION);
     edworld::log_line("edplugin_common {}", EDPLUGIN_COMMON_COMMIT);
     edworld::start_settings(directory_from(edplugin_common::edloader_config_dir_variable), log_dir);
     }

@@ -28,6 +28,14 @@ Noto Sans Mono — https://github.com/notofonts/latin-greek-cyrillic
   - third_party/fonts/NotoSansMono-Regular.ttf, unchanged; embedded by tools/gen_font.py as build/gen/list_font.h:
     the factions list's font.
 
+Additional dependencies and bundled notices:
+  - edplugin_common (MIT), small_vectors (MIT), simple_enum (Boost 1.0) and stralgo (Boost 1.0).
+    Source commits are pinned by the build. License copies are in media/licenses.
+  - stralgo includes Unicode data under Unicode License v3. See media/licenses/stralgo-src-LICENSE-UNICODE.
+  - Unbounded, Copyright 2022 The Unbounded Project Authors, is distributed with the HTML guide under OFL 1.1.
+    See media/licenses/Unbounded-OFL.txt.
+  - Game screenshots and the underlying game artwork remain subject to the rights of their respective owners.
+
 Elite Dangerous is a trademark of Frontier Developments plc. edworld is not affiliated with or endorsed by
 Frontier Developments.
 

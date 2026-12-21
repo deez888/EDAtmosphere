@@ -15,16 +15,23 @@ In `edworld.ini` (or `edworld_eht.ini`), beside the dll or in `edloader\config`;
 
 | setting | default | range | what |
 |---|---|---|---|
+| `quality_preset` | `2` | 0..4 | Saved menu profile: Low, Medium, High, Ultra, Custom |
+| `lower_clouds` | `1` | 0, 1 | Draw the lower cloud layer |
+| `clouds_half_resolution` | `1` | 0, 1 | Use the half-size volume target when available |
+| `snow_haze` | `1` | 0, 1 | Near-ground haze associated with snow, requires snow |
+| `snow_crystals` | `1` | 0, 1 | Draw falling crystals when snow is enabled |
+| `clouds_steps` | `32` | 1..256 (clamped) | the steps a ray takes through the clouds with depth: fewer are lighter for the graphics card and coarser |
+| `clouds_detail_range` | `500000` | over 0 | how far from you the fine shape reaches, in metres |
 | `clouds_mode` | `0` | 0, 1, 2 | (test) the clouds with depth from afar in fewer steps, the same shape: `0` = by your height, `1` = always near, `2` = always far |
 | `clouds_noise_time` | `1` | 0, 1, 2 | the grain of the clouds with depth, the aurora and the snow (where each pixel's steps start) moved each frame: `1` = while edupscale's temporal anti-aliasing jitters the camera, so it averages the grain instead of flickering; `0` = never; `2` = always, also without it |
 | `clouds_far_steps` | `6` | 1..256 (clamped) | the steps through the clouds with depth from afar |
 | `clouds_near_from` | `0.25` | 0 and more | near steps under this height over the surface, as a part of the planet's radius; a blend up to `clouds_near_to` |
 | `clouds_near_to` | `0.5` | over clouds_near_from (clamped) | far steps over this height over the surface, as a part of the planet's radius |
 | `clouds_debug` | `0` | 0, 1, 2 | (test) `1` = every pixel the clouds with depth are worked out for painted magenta, `2` = the game's fade of its atmosphere painted, green at 1, red at 0; `0` = off |
-| `clouds_game_fade` | `1` | 0, 1 | (test) `1` = the clouds with depth fade with the game's own atmosphere, `0` = never |
+| `clouds_game_fade` | `0` | 0, 1 | (test) `1` = the clouds with depth fade with the game's own atmosphere, `0` = never |
 | `clouds_hide_below_px` | `20` | 0 and more | no clouds with depth while the planet is narrower on the screen than this many pixels (of the picture the game draws, before its upscaling); a blend up to `clouds_full_from_px` |
 | `clouds_full_from_px` | `80` | over clouds_hide_below_px (clamped) | all the clouds with depth from a planet this many pixels across |
-| `clouds_max_steps` | `64` | 1..256 (clamped) | (test) the most steps through the clouds with depth: the steps follow the way's length through them, many at the planet's edge |
+| `clouds_max_steps` | `96` | 1..256 (clamped) | (test) the most steps through the clouds with depth: the steps follow the way's length through them, many at the planet's edge |
 | `clouds_edge_hide_px` | `2` | 0 and more | no clouds with depth out of the planet's edge while their layer is thinner on the screen than this many pixels; a blend up to `clouds_edge_full_px` |
 | `clouds_edge_full_px` | `8` | over clouds_edge_hide_px (clamped) | all the clouds with depth out of the planet's edge from a layer this many pixels thick on the screen |
 | `clouds_edge_band_px` | `16` | over 0 (clamped) | on the disc, the same fading within this many pixels of the planet's edge |
@@ -36,6 +43,10 @@ In `edworld.ini` (or `edworld_eht.ini`), beside the dll or in `edloader\config`;
 | `clouds_size_var` | `0.25` | 0..0.9 (clamped) | the lumps' size noised by region: their scale times 1 +- this from a slow noise over the planet; `0` = one size everywhere |
 | `clouds_cyclones` | `1` | 0, 1 | `1` = storms in the kinds' clouds by the planet's size, its day and the kind, `0` = none |
 | `clouds_lumps_by_layer` | `1` | 0, 1 | `1` = the kinds' lumps by the layer's thickness: larger on small planets, smaller on large ones, the fine shape near you a quarter of the layer, each lump as high as it is strong; `0` = as before |
+| `upper_clouds` | `1` | 0..1 | high thin cloud layer: 0 = off, 1 = full |
+| `haze_strength` | `1` | 0..2 | distant atmospheric haze: 0 = off, 1 = default |
+| `entry_glow` | `1` | 0..1 | visual glow during planetary glide: 0 = off, 1 = full |
+| `atmosphere_scatter` | `0.35` | 0..1 (clamped) | additional atmospheric scattering: 0 = off, 1 = strong |
 | `clouds_weather` | `1` | 0..2 (clamped) | the weather in the kinds' clouds: overcast and clear regions by how fast the planet turns for its size; `1` = as [clouds.md](clouds.md) gives, `0` = none, `2` = twice as strong |
 | `aurora` | `1` | 0, 1 | `1` = an aurora over the night side of a planet whose atmosphere's kind is known, as [clouds.md](clouds.md#aurora) gives; `0` = none |
 | `aurora_gain` | `1` | 0..3 (clamped) | how bright the aurora is; `1` = as designed |
@@ -59,14 +70,12 @@ In `edworld.ini` (or `edworld_eht.ini`), beside the dll or in `edloader\config`;
 | `clouds_volume` | `1` | 0, 1 | `1` = clouds with depth you fly through; `0` = the flat layer, lighter for a weaker graphics card |
 | `clouds_bottom` | `0.003` | 0..clouds_top | where the clouds with depth begin over the surface, as a part of the planet's radius |
 | `clouds_top` | `0.012` | over clouds_bottom | where the clouds with depth end over the surface, as a part of the planet's radius |
-| `clouds_steps` | `32` | 1..256 (clamped) | the steps a ray takes through the clouds with depth: fewer are lighter for the graphics card and coarser |
 | `clouds_density` | `1.2` | 0 and more | how thick the clouds with depth are |
 | `clouds_opacity` | `0.75` | 0..1 | how much the clouds with depth cover at most; the kinds' clouds (`clouds_by_kind`) are scaled by it |
 | `clouds_min_light` | `400` | 0 and more | the star's light the clouds with depth get at least, in the game's units, so a faint star does not lose them; the light's hue stays; `0` = as the game gives it |
 | `clouds_under_gain` | `2` | 1 and more | how much lighter the clouds with depth are seen from under them, against a day's sky; `1` = as they are |
 | `clouds_detail` | `1` | 0..1 | how much the fine shape near you cuts the clouds with depth; `0` = none, a smooth fog from the ground |
 | `clouds_detail_size` | `3000` | over 0 | the fine shape's largest lumps, in metres |
-| `clouds_detail_range` | `500000` | over 0 | how far from you the fine shape reaches, in metres |
 | `clouds_detail_edge` | `8` | over 0 | how sharp a cloud's edge is near you; more = sharper |
 | `clouds_detail_gap` | `0.14` | 0..1 | how much clear sky the fine shape opens among the clouds with depth near you, from under them too; more = thinner, the view from orbit stays |
 | `clouds_wind_low` | `100` | 0 and more | the wind at the floor of the clouds with depth, km/h; with `clouds_wind_high` both `0` = still clouds |
@@ -192,7 +201,10 @@ None.
 
 ### Read while the game runs
 
-None.
+| setting | default | range | what |
+|---|---|---|---|
+| `atmosphere_enabled` | `1` | 0, 1 | Master switch for EDAtmosphere |
+| `menu_key` | `10` | 1..12 | Settings menu function key, F1 to F12 |
 
 ### Read at the game's start (a change needs a restart)
 
