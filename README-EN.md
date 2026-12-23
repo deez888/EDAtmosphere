@@ -2,7 +2,7 @@
 
 [Download the EXE and ZIP](https://github.com/deez888/EDPlanetaryFX/releases/latest) · [Русский](README-RU.md)
 
-A graphics mod for Windows x64 and Elite Dangerous: Odyssey with Direct3D 11. It adds volumetric and high clouds, weather fronts and cyclones, light scattering and haze, snow and ice particles on suitable worlds, aurorae, and atmospheric entry glow. Additional minimum GPU requirements have yet to be established.
+A graphics mod for Windows x64 and Elite Dangerous: Odyssey with Direct3D 11. It adds volumetric and high clouds, weather fronts and cyclones, light scattering and haze, snow and ice particles on suitable worlds, aurorae, and atmospheric entry glow. A key feature is its science-based atmosphere and cloud model: it uses in-game `Scan` journal data (gas composition, temperature, pressure and gravity), with model parameters informed by research across 1,843 scanned planets. The project was previously known as EDAtmosphere. Additional minimum GPU requirements have yet to be established.
 
 ## Installation and controls
 

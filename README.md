@@ -8,7 +8,7 @@
 
 EDPlanetaryFX добавляет объёмные и перистые облака, погодные фронты, атмосферное рассеяние, дымку, снег и ледяные частицы на подходящих планетах, сияния и свечение при входе в атмосферу. **F10** открывает меню эффектов и пресетов. Для первой установки скачайте EXE. Для ручной установки доступен отдельный ZIP.
 
-EDPlanetaryFX adds volumetric and high clouds, weather fronts, atmospheric scattering, haze, snow and ice particles on suitable worlds, aurorae, and entry glow. Press **F10** to choose effects and quality presets. Download the EXE for guided setup or the ZIP for manual installation.
+EDPlanetaryFX adds volumetric and high clouds, weather fronts, atmospheric scattering, haze, snow and ice particles on suitable worlds, aurorae, and entry glow. Its signature feature is science-based planetary atmosphere rendering: it uses the game's `Scan` journal data (gas mix, temperature, pressure and gravity), informed by research across 1,843 scanned planets, to shape atmospheric scattering and cloud layers. It was previously known as EDAtmosphere. Press **F10** to choose effects and quality presets. Download the EXE for guided setup or the ZIP for manual installation.
 
 | Горизонт / Horizon | Меню / Settings |
 |---|---|
