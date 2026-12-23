@@ -1,4 +1,4 @@
-# Поддержать EDAtmosphere · Support EDAtmosphere
+# Поддержать EDPlanetaryFX · Support EDPlanetaryFX
 
 Мод бесплатный. Кнопка копирования доступна в **START.html → Поддержать проект** после распаковки архива. QR-коды содержат только публичные адреса. Проверьте монету, сеть и адрес в кошельке перед отправкой.
 
@@ -16,4 +16,4 @@ The mod is free. To copy an address, open **START.html → English → Support t
 
 <img width="180" alt="USDT TRC-20 address" src="media/support/USDT-TRC20.png">
 
-[← EDAtmosphere](README.md)
+[← EDPlanetaryFX](README.md)

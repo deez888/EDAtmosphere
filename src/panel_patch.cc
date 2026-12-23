@@ -3787,9 +3787,9 @@ namespace edworld
       // edworld's line, then the other plugins' that say theirs (an export <name>_build_info(char *, int) -> its length):
       // their version and mode, so a player sees that they run (edupscale leaves no blur to tell it by, 2026-11-19)
       if(char const * const refused{chain_refusal()}; refused[0])
-        format_into(lines[0], "EDAtmosphere FINAL off: 3Dmigoto before it ({})", refused);
+        format_into(lines[0], "EDPlanetaryFX FINAL off: 3Dmigoto before it ({})", refused);
       else
-        format_into(lines[0], "EDAtmosphere FINAL {}", EDATM_RELEASE_VERSION);
+        format_into(lines[0], "EDPlanetaryFX FINAL {}", EDATM_RELEASE_VERSION);
       using build_info_fn = int (*)(char *, int);
       for(auto const [module, name]: {std::pair{L"edupscale.dll", "edupscale_build_info"}, std::pair{L"edwide_screen.dll", "edwide_screen_build_info"}})
         if(HMODULE const m{GetModuleHandleW(module)})
@@ -3836,7 +3836,7 @@ namespace edworld
       hud_span_t const hud{hud_span(d.Width, d.Height)};
       log_line(
         "build_info: \"{}\" drawn in corner {} of the back buffer {}x{} (format {}), of its HUD's part x {} width {}",
-        "EDAtmosphere",
+        "EDPlanetaryFX",
         s.build_info,
         d.Width,
         d.Height,

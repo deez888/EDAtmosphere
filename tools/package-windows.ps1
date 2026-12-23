@@ -24,7 +24,7 @@ if ($version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$') { throw 'Invalid V
 $files = [ordered]@{
     'd3d11.dll' = $dll
     'edworld.ini' = Join-Path $root 'packaging/edworld.ini'
-    'Install-EDAtmosphere.ps1' = Join-Path $root 'packaging/Install-EDAtmosphere.ps1'
+    'Install-EDPlanetaryFX.ps1' = Join-Path $root 'packaging/Install-EDPlanetaryFX.ps1'
     'README-RU.md' = Join-Path $root 'README-RU.md'
     'README-EN.md' = Join-Path $root 'README-EN.md'
     'SETTINGS-RU.md' = Join-Path $root 'docs/SETTINGS-RU.md'
@@ -39,11 +39,11 @@ foreach ($license in @('assets-EDAssets-LICENSE.txt','edplugin_common-LICENSE','
     $files["licenses/$license"] = Join-Path $root "media/licenses/$license"
 }
 New-Item -ItemType Directory -Force -Path $output | Out-Null
-$name = "EDAtmosphere-$version-Windows-x64.zip"
+$name = "EDPlanetaryFX-$version-Windows-x64.zip"
 $archive = Join-Path $output $name
 $temp = Join-Path $output ('.' + [guid]::NewGuid().ToString('N') + '.zip')
 $stamp = [DateTimeOffset]::new(2000,1,1,0,0,0,[TimeSpan]::Zero)
-$prefix = 'EDAtmosphere-FINAL/'
+$prefix = 'EDPlanetaryFX-FINAL/'
 $hashes = [ordered]@{}
 try {
     $zip = [IO.Compression.ZipFile]::Open($temp, [IO.Compression.ZipArchiveMode]::Create)

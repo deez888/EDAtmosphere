@@ -203,7 +203,7 @@ None.
 
 | setting | default | range | what |
 |---|---|---|---|
-| `atmosphere_enabled` | `1` | 0, 1 | Master switch for EDAtmosphere |
+| `atmosphere_enabled` | `1` | 0, 1 | Master switch for EDPlanetaryFX |
 | `menu_key` | `10` | 1..12 | Settings menu function key, F1 to F12 |
 
 ### Read at the game's start (a change needs a restart)

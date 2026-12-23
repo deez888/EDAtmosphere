@@ -96,9 +96,9 @@ namespace edworld
     ImGui::PushStyleColor(ImGuiCol_Button, {0.36f, 0.15f, 0.038f, 1.f});
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {0.58f, 0.24f, 0.038f, 1.f});
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, {0.72f, 0.30f, 0.06f, 1.f});
-    if(ImGui::Begin("EDAtmosphere", &menu.open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings))
+    if(ImGui::Begin("EDPlanetaryFX", &menu.open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings))
       {
-      bool changed = ImGui::Checkbox(s.atmosphere_enabled ? "EDAtmosphere ON###enabled" : "EDAtmosphere OFF###enabled",
+      bool changed = ImGui::Checkbox(s.atmosphere_enabled ? "EDPlanetaryFX ON###enabled" : "EDPlanetaryFX OFF###enabled",
                                      &s.atmosphere_enabled);
       ImGui::Separator();
       int preset = static_cast<int>(active_quality(s));

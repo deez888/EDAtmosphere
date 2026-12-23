@@ -1,4 +1,4 @@
-"""Build the EDAtmosphere Windows x64 setup EXE and manual ZIP."""
+"""Build the EDPlanetaryFX Windows x64 setup EXE and manual ZIP."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -35,7 +35,7 @@ def main():
     version = (root/'VERSION').read_text(encoding='ascii').strip()
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?', version):
         raise SystemExit('Invalid VERSION')
-    name = 'EDAtmosphere-'+version
+    name = 'EDPlanetaryFX-'+version
     compiler = Path(os.environ['SystemRoot'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     dll = (root/'build/native/edworld/edworld.dll').read_bytes()
     verify_x64(dll)
@@ -51,7 +51,7 @@ def main():
         if license.is_file():
             notices['licenses/'+license.name] = license.read_bytes()
     files = {'Manual/Standalone/d3d11.dll': dll, 'Manual/Standalone/edworld.ini': ini,
-             'Manual/edloader/EDAtmosphere.dll': dll, 'Manual/edloader/edworld.ini': ini,
+             'Manual/edloader/EDPlanetaryFX.dll': dll, 'Manual/edloader/edworld.ini': ini,
              **notices}
     for doc in ('INSTALL-RU.md','INSTALL-EN.md','SETTINGS-RU.md'):
         files[doc] = (root/'docs'/doc).read_bytes()
@@ -61,7 +61,7 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         stage = Path(work)
         resources = {
-            'EDAtmosphere.dll': dll, 'edworld.ini': ini, 'Version': files['VERSION'],
+            'EDPlanetaryFX.dll': dll, 'edworld.ini': ini, 'Version': files['VERSION'],
             'KnownReleases': (root/'packaging/known-release-dlls.txt').read_bytes(),
             'Credits': b'\n\n'.join(path.encode()+b'\n'+data for path,data in notices.items()),
         }

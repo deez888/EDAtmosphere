@@ -1,14 +1,14 @@
-# EDAtmosphere FINAL 1.4.0
+# EDPlanetaryFX FINAL 1.4.0
 
 **Elite Dangerous: Odyssey · Windows x64 · Direct3D 11**
 
-[Скачать / Download](https://github.com/deez888/EDAtmosphere/releases/latest) · [Инструкция](README-RU.md) · [English guide](README-EN.md) · [Сборка / Build](docs/BUILD-RU.md)
+[Скачать / Download](https://github.com/deez888/EDPlanetaryFX/releases/latest) · [Инструкция](README-RU.md) · [English guide](README-EN.md) · [Сборка / Build](docs/BUILD-RU.md)
 
 ![Облачные фронты в Hyades / Cloud fronts in Hyades](media/screenshots/final/hyades-cloud-fronts.jpg)
 
-EDAtmosphere добавляет объёмные и перистые облака, погодные фронты, атмосферное рассеяние, дымку, снег и ледяные частицы на подходящих планетах, сияния и свечение при входе в атмосферу. **F10** открывает меню эффектов и пресетов. Для первой установки скачайте EXE. Для ручной установки доступен отдельный ZIP.
+EDPlanetaryFX добавляет объёмные и перистые облака, погодные фронты, атмосферное рассеяние, дымку, снег и ледяные частицы на подходящих планетах, сияния и свечение при входе в атмосферу. **F10** открывает меню эффектов и пресетов. Для первой установки скачайте EXE. Для ручной установки доступен отдельный ZIP.
 
-EDAtmosphere adds volumetric and high clouds, weather fronts, atmospheric scattering, haze, snow and ice particles on suitable worlds, aurorae, and entry glow. Press **F10** to choose effects and quality presets. Download the EXE for guided setup or the ZIP for manual installation.
+EDPlanetaryFX adds volumetric and high clouds, weather fronts, atmospheric scattering, haze, snow and ice particles on suitable worlds, aurorae, and entry glow. Press **F10** to choose effects and quality presets. Download the EXE for guided setup or the ZIP for manual installation.
 
 | Горизонт / Horizon | Меню / Settings |
 |---|---|

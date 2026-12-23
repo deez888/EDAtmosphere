@@ -1,6 +1,6 @@
-# EDAtmosphere FINAL 1.4.0
+# EDPlanetaryFX FINAL 1.4.0
 
-[Download the EXE and ZIP](https://github.com/deez888/EDAtmosphere/releases/latest) · [Русский](README-RU.md)
+[Download the EXE and ZIP](https://github.com/deez888/EDPlanetaryFX/releases/latest) · [Русский](README-RU.md)
 
 A graphics mod for Windows x64 and Elite Dangerous: Odyssey with Direct3D 11. It adds volumetric and high clouds, weather fronts and cyclones, light scattering and haze, snow and ice particles on suitable worlds, aurorae, and atmospheric entry glow. Additional minimum GPU requirements have yet to be established.
 
@@ -16,7 +16,7 @@ Standalone installs use d3d11.dll beside the game. With edloader, Setup uses the
 ## Troubleshooting
 
 - **F10 does nothing.** Check the target folder and restart the game. Check for a fresh edworld.log and the menu_key value in edworld.ini. The default is 10.
-- **DLL conflict.** Keep the existing loader. Setup blocks replacement of unknown DLLs. With edloader, check that only one copy of EDAtmosphere is registered.
+- **DLL conflict.** Keep the existing loader. Setup blocks replacement of unknown DLLs. With edloader, check that only one copy of EDPlanetaryFX is registered.
 - **Low FPS.** Try Low and disable individual effects. Compatibility depends on your Odyssey version and other overlays.
 
 This is an unofficial fan project. Review the game's terms before using third-party graphics software. [Elite Dangerous EULA](https://store.steampowered.com/eula/359320_eula_0)

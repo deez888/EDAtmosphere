@@ -1,21 +1,21 @@
 # Changelog
 
-## EDAtmosphere FINAL 1.4.0
+## EDPlanetaryFX FINAL 1.4.0
 
 - Stable release of planet-anchored cloud layers, physical sky profiles and the horizon correction.
 - F10 effect controls and quality presets with INI persistence.
 - Windows x64 EXE with standalone and edloader setup, Medium defaults and rollback, plus a manual ZIP.
 
-## EDAtmosphere 1.4.0-rc.3
+## EDPlanetaryFX 1.4.0-rc.3
 
 - In-game settings overlay on F10 with an editable hotkey, live effect switches, quality presets and INI persistence.
 
-## EDAtmosphere 1.4.0-rc.2
+## EDPlanetaryFX 1.4.0-rc.2
 
 - Fix cloud clipping at the mean-radius tangent above low terrain. Fade distant cirrus into the sky and retain scene depth for terrain and cockpit masking.
 - Add D3D11 regression scenes for a scanned ammonia moon, including a continuous dawn descent and a ridge below the nominal horizon.
 
-## EDAtmosphere 1.4.0-rc.1
+## EDPlanetaryFX 1.4.0-rc.1
 
 - Planet-relative cloud sampling and spectral atmosphere profiles.
 - Lower CPU overhead for stable planet data and faster GPU noise and shadow evaluation.

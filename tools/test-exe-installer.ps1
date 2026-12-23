@@ -13,7 +13,10 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $previous = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $PreviousZip).Path)
 try {
     $old = Join-Path $work 'previous.dll'
-    [IO.Compression.ZipFileExtensions]::ExtractToFile($previous.GetEntry('EDAtmosphere-FINAL/d3d11.dll'), $old)
+    $entry = $previous.GetEntry('EDPlanetaryFX-FINAL/d3d11.dll')
+    if (!$entry) { $entry = $previous.GetEntry('EDAtmosphere-FINAL/d3d11.dll') }
+    if (!$entry) { throw 'The previous release archive has no expected DLL entry.' }
+    [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $old)
 } finally { $previous.Dispose() }
 $loaderSource = Join-Path $work 'fixture-loader.cs'
 Set-Content -LiteralPath $loaderSource '[assembly: System.Reflection.AssemblyProduct("edloader")]' -Encoding ascii

@@ -81,7 +81,7 @@ static class InstallerTest {
 
         current().Apply("install");
         Check(current().Ready && File.ReadAllBytes(dll).SequenceEqual(loader) &&
-              File.ReadAllText(list).Contains("AnotherPlugin.dll\r\nEDAtmosphere.dll\r\n"),
+              File.ReadAllText(list).Contains("AnotherPlugin.dll\r\nEDPlanetaryFX.dll\r\n"),
               "edloader install retains loader and plugin order");
         Check(current().Apply("install")=="","edloader reinstall is idempotent");
         current().Apply("remove",false);
@@ -90,7 +90,7 @@ static class InstallerTest {
         current().Apply("install");
         File.AppendAllText(list,"LaterPlugin.dll\r\n");
         current().Apply("remove",true);
-        Check(File.ReadAllText(list).Contains("LaterPlugin.dll") && !File.ReadAllText(list).Contains("EDAtmosphere.dll"),
+        Check(File.ReadAllText(list).Contains("LaterPlugin.dll") && !File.ReadAllText(list).Contains("EDPlanetaryFX.dll"),
               "edloader uninstall retains later list edits");
         File.AppendAllText(list,"edworld.dll\r\n");
         Check(Rejected(()=>current().Apply("install")),"duplicate edworld plugin conflicts safely");

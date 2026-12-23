@@ -30,7 +30,7 @@ public sealed class SetupWindow : Form {
         return b;
     }
     public SetupWindow() {
-        Text="EDAtmosphere · "+Package.Version;
+        Text="EDPlanetaryFX · "+Package.Version;
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Font=new Font("Segoe UI",10);
         AutoScaleDimensions=new SizeF(96,96);
@@ -42,7 +42,7 @@ public sealed class SetupWindow : Form {
         StartPosition=FormStartPosition.CenterScreen;
         MaximizeBox=false;
         Caption("ELITE DANGEROUS  /  ODYSSEY",22,10,accent);
-        Caption("EDAtmosphere",48,24,ForeColor);
+        Caption("EDPlanetaryFX",48,24,ForeColor);
         Caption(T("Папка игры","Game folder"),120,10,frost);
         folder.BackColor=panel;
         folder.ForeColor=ForeColor;
@@ -78,7 +78,7 @@ public sealed class SetupWindow : Form {
         RefreshMode();
     }
     void Credits() {
-        using (var f=new Form {Text="EDAtmosphere  /  Licenses",Size=new Size(740,540),StartPosition=FormStartPosition.CenterParent}) {
+        using (var f=new Form {Text="EDPlanetaryFX  /  Licenses",Size=new Size(740,540),StartPosition=FormStartPosition.CenterParent}) {
             f.Controls.Add(new TextBox {Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,
                 Text=Package.Utf8.GetString(Package.Resource("Credits")).Replace("\r\n","\n").Replace("\n","\r\n")});
             f.ShowDialog(this);
@@ -141,8 +141,8 @@ public sealed class SetupWindow : Form {
             keep=choice==DialogResult.Yes;
         } else {
             string message=action=="restore" ? T("Вернуть последнюю сохранённую DLL?","Restore the last backed-up DLL?") :
-                current.Ready ? T("Проверить и переустановить EDAtmosphere?","Verify and reinstall EDAtmosphere?") :
-                current.Present ? T("Обновить EDAtmosphere?","Update EDAtmosphere?") : T("Установить EDAtmosphere?","Install EDAtmosphere?");
+                current.Ready ? T("Проверить и переустановить EDPlanetaryFX?","Verify and reinstall EDPlanetaryFX?") :
+                current.Present ? T("Обновить EDPlanetaryFX?","Update EDPlanetaryFX?") : T("Установить EDPlanetaryFX?","Install EDPlanetaryFX?");
             if (MessageBox.Show(this,message+"\\n\\n"+current.Dll,Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question)!=DialogResult.OK) return;
         }
         try {
@@ -168,7 +168,7 @@ public sealed class SetupWindow : Form {
             Package.Russian=args[2]=="ru";
             if (WindowsIdentity.GetCurrent().User.Value!=args[3]) {
                 MessageBox.Show(T("Подтвердите повышение прав под той же учётной записью Windows.",
-                                  "Elevate using the same Windows account."),"EDAtmosphere");
+                                  "Elevate using the same Windows account."),"EDPlanetaryFX");
                 return;
             }
             selected=args[1];

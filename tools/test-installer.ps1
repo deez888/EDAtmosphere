@@ -4,8 +4,8 @@ $Archive = (Resolve-Path -LiteralPath $Archive).Path
 $work = Join-Path (Split-Path $PSScriptRoot -Parent) ('build/installer-test-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 Expand-Archive -LiteralPath $Archive -DestinationPath $work
-$package = Join-Path $work 'EDAtmosphere-FINAL'
-$installer = Join-Path $package 'Install-EDAtmosphere.ps1'
+$package = Join-Path $work 'EDPlanetaryFX-FINAL'
+$installer = Join-Path $package 'Install-EDPlanetaryFX.ps1'
 $game = Join-Path $work 'fake-game'
 New-Item -ItemType Directory -Path $game | Out-Null
 Set-Content -LiteralPath (Join-Path $game 'EliteDangerous64.exe') -Value 'test fixture; never executed' -Encoding ascii

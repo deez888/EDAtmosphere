@@ -65,7 +65,7 @@ if ($Action -eq 'Rollback') {
     if ($current -and $current -ne $state.InstalledDll -and $current -ne $state.OriginalDll) {
         throw 'The game DLL has changed since installation. Review the current file before restoring this backup.'
     }
-    if (!$PSCmdlet.ShouldProcess($game, 'Roll back EDAtmosphere')) { return }
+    if (!$PSCmdlet.ShouldProcess($game, 'Roll back EDPlanetaryFX')) { return }
     if ($state.OriginalDll) {
         if ($current -ne $state.OriginalDll) { Copy-Item -LiteralPath $original -Destination $dll -Force }
     } elseif ($current) {
@@ -94,7 +94,7 @@ foreach ($name in @('d3d11.dll', 'edworld.ini')) {
     }
     $packageHashes[$name] = $digest
 }
-if (!$PSCmdlet.ShouldProcess($game, 'Install EDAtmosphere')) { return }
+if (!$PSCmdlet.ShouldProcess($game, 'Install EDPlanetaryFX')) { return }
 [IO.Directory]::CreateDirectory($backup) | Out-Null
 $original = Join-Path $backup 'd3d11.dll'
 $oldHash = ''
@@ -113,8 +113,8 @@ $state = [ordered]@{
 }
 $state | ConvertTo-Json | Set-Content -LiteralPath $stateFile -Encoding utf8
 # Stage both copies beside the destinations before swapping either file.
-$tempDll = Join-Path $game ('.edatmosphere-' + [guid]::NewGuid().ToString('N') + '.dll.tmp')
-$tempConfig = Join-Path $game ('.edatmosphere-' + [guid]::NewGuid().ToString('N') + '.ini.tmp')
+$tempDll = Join-Path $game ('.edplanetaryfx-' + [guid]::NewGuid().ToString('N') + '.dll.tmp')
+$tempConfig = Join-Path $game ('.edplanetaryfx-' + [guid]::NewGuid().ToString('N') + '.ini.tmp')
 $tempOriginal = $tempDll + '.old'
 $created = $false
 try {
@@ -140,4 +140,4 @@ try {
         if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
     }
 }
-Write-Output "EDAtmosphere installed. Rollback files: $backup."
+Write-Output "EDPlanetaryFX installed. Rollback files: $backup."

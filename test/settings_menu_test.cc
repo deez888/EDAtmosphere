@@ -82,7 +82,7 @@ int main()
     };
   frame();
   frame();
-  auto const * window = ImGui::FindWindowByName("EDAtmosphere");
+  auto const * window = ImGui::FindWindowByName("EDPlanetaryFX");
   if(window)
     {
     auto const pos = window->DC.CursorStartPos;

@@ -11,14 +11,14 @@ using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using System.Web.Script.Serialization;
 
-[assembly: AssemblyTitle("EDAtmosphere Setup")]
-[assembly: AssemblyProduct("EDAtmosphere")]
+[assembly: AssemblyTitle("EDPlanetaryFX Setup")]
+[assembly: AssemblyProduct("EDPlanetaryFX")]
 
 public static class Package {
     public static bool Russian = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ru";
     public static string T(string ru, string en) { return Russian ? ru : en; }
     public const string Game = "EliteDangerous64.exe";
-    public const string Plugin = "EDAtmosphere.dll";
+    public const string Plugin = "EDPlanetaryFX.dll";
     public const string Config = "edworld.ini";
     public static readonly string Version = Utf8Version();
     static string Utf8Version() { return Encoding.ASCII.GetString(Resource("Version")).Trim(); }
@@ -141,7 +141,7 @@ public sealed class Installation {
     readonly byte[] binary, config, listBytes;
     readonly string entries;
     readonly MatchCollection matches;
-    static readonly Regex Entry = new Regex(@"(?im)^[ \t]*EDAtmosphere\.dll[ \t]*(?:\r?\n|\z)");
+    static readonly Regex Entry = new Regex(@"(?im)^[ \t]*EDPlanetaryFX\.dll[ \t]*(?:\r?\n|\z)");
     static string T(string ru,string en) { return Package.T(ru,en); }
     static void Require(bool ok,string reason) { if (!ok) throw new InvalidOperationException(reason); }
     static void Plain(string file) {
@@ -175,7 +175,7 @@ public sealed class Installation {
         Ini=Loader ? Path.Combine(root,"config",Package.Config) : Path.Combine(GameDir,Package.Config);
         List=Loader ? Path.Combine(root,"edloader.txt") : null;
         Log=Path.Combine(Loader ? Path.Combine(root,"logs") : GameDir,"edworld.log");
-        Backups=Path.Combine(data,"EDAtmosphere","Backups",Package.Hash(Package.Utf8.GetBytes(Dll.ToUpperInvariant())).Substring(0,20));
+        Backups=Path.Combine(data,"EDPlanetaryFX","Backups",Package.Hash(Package.Utf8.GetBytes(Dll.ToUpperInvariant())).Substring(0,20));
         Plain(Backups);
         origin=Path.Combine(Backups,"origin.txt");
         originBytes=Read(origin);
@@ -188,8 +188,8 @@ public sealed class Installation {
         matches=Entry.Matches(entries);
         if (Loader) {
             var rest=Regex.Replace(Entry.Replace(entries,""),@"(?m)[;#].*$","");
-            Require(matches.Count<=1 && !Regex.IsMatch(rest,@"(?i)(edworld(?:_eht)?|EDAtmosphere)\.dll"),
-                T("Конфликт edworld или дубликат EDAtmosphere. Проверьте список.","Conflicting edworld or duplicate EDAtmosphere entry. Check the list.")+"\n"+List);
+            Require(matches.Count<=1 && !Regex.IsMatch(rest,@"(?i)(edworld(?:_eht)?|EDPlanetaryFX)\.dll"),
+                T("Конфликт edworld или дубликат EDPlanetaryFX. Проверьте список.","Conflicting edworld or duplicate EDPlanetaryFX entry. Check the list.")+"\n"+List);
         }
     }
     public bool Present {get {return binary!=null;}}

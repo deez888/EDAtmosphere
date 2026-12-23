@@ -2330,7 +2330,7 @@ int main()
   std::wstring status_file;
   {
   // Keep the mock journal and status in the isolated test directory.
-  std::FILE * journal{_wfopen((dir + L"\\Journal.EDAtmosphere-test.log").c_str(), L"wb")};
+  std::FILE * journal{_wfopen((dir + L"\\Journal.EDPlanetaryFX-test.log").c_str(), L"wb")};
   if(!journal) return 2;
   std::fputs(R"({"event":"Scan","BodyName":"test b","Radius":1079012.625,"SurfacePressure":3026.60083,"SurfaceGravity":1.246973,"SurfaceTemperature":181.729492})", journal);
   std::fputs("\n", journal);
