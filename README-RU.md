@@ -23,4 +23,10 @@ Standalone загружает мод через d3d11.dll рядом с игро
 
 ![In-game cloud fronts in Hyades](media/screenshots/final/hyades-cloud-fronts.jpg)
 
+Новые кадры:
+
+| Облачный вихрь из кабины | Зелёное сияние из кабины |
+|---|---|
+| ![Облачный вихрь над планетой, вид из кабины](media/screenshots/cloud-vortex-cockpit.png) | ![Зелёное сияние над горизонтом, вид из кабины](media/screenshots/green-aurora-cockpit.png) |
+
 [Upstream edworld](README-edworld.md) · [MIT](LICENSE) · [Notices](NOTICE)

@@ -23,4 +23,10 @@ This is an unofficial fan project. Review the game's terms before using third-pa
 
 ![In-game cloud fronts in Hyades](media/screenshots/final/hyades-cloud-fronts.jpg)
 
+New captures:
+
+| Cloud vortex from the cockpit | Green aurora from the cockpit |
+|---|---|
+| ![Planetary cloud vortex seen from the cockpit](media/screenshots/cloud-vortex-cockpit.png) | ![Green aurora over the horizon, seen from the cockpit](media/screenshots/green-aurora-cockpit.png) |
+
 [Upstream edworld](README-edworld.md) · [MIT](LICENSE) · [Notices](NOTICE)

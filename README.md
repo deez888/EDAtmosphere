@@ -14,6 +14,12 @@ EDPlanetaryFX adds volumetric and high clouds, weather fronts, atmospheric scatt
 |---|---|
 | ![Низкий полёт над Nandhis B 1 / Low flight over Nandhis B 1](media/screenshots/final/nandhis-surface-horizon.jpg) | ![Меню с пресетом Medium / Settings with Medium selected](media/screenshots/final/in-game-settings.jpg) |
 
+Новые кадры / New captures:
+
+| Облачный вихрь из кабины / Cloud vortex from the cockpit | Зелёное сияние из кабины / Green aurora from the cockpit |
+|---|---|
+| ![Облачный вихрь над планетой, вид из кабины / Planetary cloud vortex seen from the cockpit](media/screenshots/cloud-vortex-cockpit.png) | ![Зелёное сияние над горизонтом, вид из кабины / Green aurora over the horizon, seen from the cockpit](media/screenshots/green-aurora-cockpit.png) |
+
 Кадры из игры / In-game captures. [Вид с орбиты / View from orbit](media/screenshots/final/nandhis-atmospheric-limb.jpg)
 
 [![Поддержать / Donate](media/support/button.svg)](SUPPORT.md)
